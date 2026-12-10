@@ -1,0 +1,32 @@
+{
+  "bundler": "vite",
+  "projectName": "hcm-rpl",
+  "mode": "file-router",
+  "typescript": true,
+  "packageManager": "bun",
+  "includeExamples": false,
+  "tailwind": true,
+  "projectPreset": "default",
+  "routerOnly": false,
+  "addOnOptions": {
+    "prisma": {
+      "database": "postgres"
+    }
+  },
+  "git": true,
+  "install": true,
+  "intent": true,
+  "version": 1,
+  "framework": "react",
+  "chosenAddOns": [
+    "biome",
+    "nitro",
+    "prisma",
+    "compiler",
+    "form",
+    "t3env",
+    "table",
+    "store",
+    "tanstack-query"
+  ]
+}
