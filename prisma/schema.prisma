@@ -7,8 +7,196 @@ datasource db {
   provider = "postgresql"
 }
 
-model Todo {
-  id        Int      @id @default(autoincrement())
-  title     String
-  createdAt DateTime @default(now())
+// ───────────── ENUMS ─────────────
+
+enum Gender {
+  MALE
+  FEMALE
 }
+
+enum Role {
+  STAFF
+  MANAGER
+  HR
+  ADMIN
+}
+
+// Status keseluruhan pengajuan (alur: STAFF -> MANAGER -> HR)
+enum LeaveRequestStatus {
+  PENDING_MANAGER // baru diajukan, menunggu review manager
+  PENDING_HR // manager APPROVED, menunggu keputusan final HR
+  REVISION // diminta perbaikan (mis. bentrok jadwal), staff edit lalu ajukan ulang
+  REJECTED // ditolak (oleh manager atau HR) -> final
+  APPROVED // disetujui HR -> final
+  CANCELLED // dibatalkan oleh pengaju
+}
+
+enum ApprovalLevel {
+  MANAGER
+  HR
+}
+
+enum ApprovalDecision {
+  APPROVED
+  REJECTED
+  REVISION
+}
+
+// ───────────── MODELS ─────────────
+
+model Department {
+  id   String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name String @unique @db.VarChar(100)
+
+  created_at DateTime @default(now()) @db.Timestamptz()
+  updated_at DateTime @updatedAt @db.Timestamptz()
+
+  employees Employee[]
+
+  @@map("departments")
+}
+
+model Employee {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  first_name   String   @db.VarChar(100)
+  last_name    String?  @db.VarChar(100)
+  phone        String   @db.VarChar(30)
+  gender       Gender
+  full_address String   @db.Text
+  date_birth   DateTime @db.Date
+  is_active    Boolean  @default(true)
+
+  department_id String     @db.Uuid
+  department    Department @relation(fields: [department_id], references: [id], onDelete: Restrict)
+
+  created_at DateTime @default(now()) @db.Timestamptz()
+  updated_at DateTime @updatedAt @db.Timestamptz()
+
+  user            User?
+  leave_requests  LeaveRequest[]
+  leave_balances  LeaveBalance[]
+  leave_approvals LeaveApproval[]
+
+  @@index([department_id])
+  @@map("employees")
+}
+
+model User {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String  @unique @db.VarChar(255)
+  username      String  @unique @db.VarChar(100)
+  password_hash String  @db.VarChar(255)
+  role          Role    @default(STAFF)
+  is_active     Boolean @default(true)
+
+  // 1 employee = 1 user
+  employee_id String   @unique @db.Uuid
+  employee    Employee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+
+  created_at DateTime @default(now()) @db.Timestamptz()
+  updated_at DateTime @updatedAt @db.Timestamptz()
+
+  session Session?
+
+  @@map("users")
+}
+
+// 1 user = 1 session (user_id @unique). Login baru = upsert -> device lama hangus.
+model Session {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  refresh_token_hash String   @db.VarChar(255)
+  ip                 String?  @db.VarChar(45)
+  user_agent         String?  @db.VarChar(500)
+  expires_at         DateTime @db.Timestamptz()
+
+  user_id String @unique @db.Uuid
+  user    User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  created_at DateTime @default(now()) @db.Timestamptz()
+  updated_at DateTime @updatedAt @db.Timestamptz()
+
+  @@map("user_sessions")
+}
+
+// Master jenis cuti (dulu: Leave)
+model LeaveType {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name           String  @unique @db.VarChar(100)
+  quota_per_year Int     @db.SmallInt // dalam hari
+  is_active      Boolean @default(true)
+
+  created_at DateTime @default(now()) @db.Timestamptz()
+  updated_at DateTime @updatedAt @db.Timestamptz()
+
+  leave_requests LeaveRequest[]
+  leave_balances LeaveBalance[]
+
+  @@map("leave_types")
+}
+
+// Jatah & pemakaian cuti per karyawan per tahun
+model LeaveBalance {
+  id        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  year      Int    @db.SmallInt
+  quota     Int    @db.SmallInt // snapshot kuota saat dibuat
+  used_days Int    @default(0) @db.SmallInt
+
+  employee_id   String    @db.Uuid
+  employee      Employee  @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  leave_type_id String    @db.Uuid
+  leave_type    LeaveType @relation(fields: [leave_type_id], references: [id], onDelete: Restrict)
+
+  created_at DateTime @default(now()) @db.Timestamptz()
+  updated_at DateTime @updatedAt @db.Timestamptz()
+
+  @@unique([employee_id, leave_type_id, year])
+  @@map("leave_balances")
+}
+
+model LeaveRequest {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  start_date DateTime           @db.Date
+  end_date   DateTime           @db.Date
+  total_days Int                @db.SmallInt
+  reason     String             @db.Text
+  status     LeaveRequestStatus @default(PENDING_MANAGER)
+
+  employee_id   String    @db.Uuid
+  employee      Employee  @relation(fields: [employee_id], references: [id], onDelete: Restrict)
+  leave_type_id String    @db.Uuid
+  leave_type    LeaveType @relation(fields: [leave_type_id], references: [id], onDelete: Restrict)
+
+  created_at DateTime @default(now()) @db.Timestamptz()
+  updated_at DateTime @updatedAt @db.Timestamptz()
+
+  approvals LeaveApproval[]
+
+  @@index([employee_id, start_date])
+  @@index([status])
+  @@map("leave_requests")
+}
+
+// Riwayat keputusan per level (manager / HR)
+model LeaveApproval {
+  id       String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  level    ApprovalLevel
+  decision ApprovalDecision
+  note     String?          @db.Text
+
+  leave_request_id String       @db.Uuid
+  leave_request    LeaveRequest @relation(fields: [leave_request_id], references: [id], onDelete: Cascade)
+  approver_id      String       @db.Uuid
+  approver         Employee     @relation(fields: [approver_id], references: [id], onDelete: Restrict)
+
+  created_at DateTime @default(now()) @db.Timestamptz()
+
+  @@index([leave_request_id, level])
+  @@index([approver_id])
+  @@map("leave_approvals")
+}
+
+// Leave diganti nama menjadi LeaveType (master jenis cuti), supaya tidak rancu dengan pengajuan cuti.
+
+// Ditambah LeaveBalance (karyawan × jenis cuti × tahun) untuk fitur sisa cuti. Kuota di LeaveType hanyalah template. Tanpa tabel ini, sisa cuti harus dihitung ulang dari semua pengajuan setiap kali.
+
+//Status dipisah menjadi dua. LeaveRequestStatus untuk posisi pengajuan: PENDING_MANAGER → PENDING_HR → APPROVED atau REJECTED, plus REVISION dan CANCELLED. ApprovalDecision dan ApprovalLevel dipakai di LeaveApproval sebagai riwayat siapa memutuskan apa. Dengan begitu HR yang hanya "bisa lihat" tinggal difilter lewat PENDING_HR.

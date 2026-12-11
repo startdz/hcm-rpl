@@ -9,7 +9,48 @@
 * 🟢 You can import this file directly.
 */
 
+export const Gender = {
+  MALE: 'MALE',
+  FEMALE: 'FEMALE'
+} as const
+
+export type Gender = (typeof Gender)[keyof typeof Gender]
 
 
-// This file is empty because there are no enums in the schema.
-export {}
+export const Role = {
+  STAFF: 'STAFF',
+  MANAGER: 'MANAGER',
+  HR: 'HR',
+  ADMIN: 'ADMIN'
+} as const
+
+export type Role = (typeof Role)[keyof typeof Role]
+
+
+export const LeaveRequestStatus = {
+  PENDING_MANAGER: 'PENDING_MANAGER',
+  PENDING_HR: 'PENDING_HR',
+  REVISION: 'REVISION',
+  REJECTED: 'REJECTED',
+  APPROVED: 'APPROVED',
+  CANCELLED: 'CANCELLED'
+} as const
+
+export type LeaveRequestStatus = (typeof LeaveRequestStatus)[keyof typeof LeaveRequestStatus]
+
+
+export const ApprovalLevel = {
+  MANAGER: 'MANAGER',
+  HR: 'HR'
+} as const
+
+export type ApprovalLevel = (typeof ApprovalLevel)[keyof typeof ApprovalLevel]
+
+
+export const ApprovalDecision = {
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  REVISION: 'REVISION'
+} as const
+
+export type ApprovalDecision = (typeof ApprovalDecision)[keyof typeof ApprovalDecision]

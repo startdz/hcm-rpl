@@ -8,5 +8,12 @@
  *
  * 🟢 You can import this file directly.
  */
-export type * from './models/Todo.ts'
+export type * from './models/Department.ts'
+export type * from './models/Employee.ts'
+export type * from './models/User.ts'
+export type * from './models/Session.ts'
+export type * from './models/LeaveType.ts'
+export type * from './models/LeaveBalance.ts'
+export type * from './models/LeaveRequest.ts'
+export type * from './models/LeaveApproval.ts'
 export type * from './commonInputTypes.ts'
