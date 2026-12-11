@@ -1,7 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 
-const secret = new TextEncoder().encode(process.env.JWT_SECRET);
+const rawSecret = process.env.JWT_SECRET;
+if (!rawSecret || rawSecret.length < 32) {
+	throw new Error("JWT_SECRET belum diset atau kurang dari 32 karakter");
+}
+
+const secret = new TextEncoder().encode(rawSecret);
 
 export const ACCESS_TOKEN_MAX_AGE = 60 * 60 * 24; // 1 hari (detik)
 export const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 7; // 7 hari (detik)

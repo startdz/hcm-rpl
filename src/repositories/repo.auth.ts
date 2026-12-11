@@ -7,7 +7,7 @@ import {
 	hashToken,
 	REFRESH_TOKEN_MAX_AGE,
 	signAccessToken,
-} from "#/lib/token";
+} from "#/lib/token.server";
 import type {
 	AuthSessionFieldInput,
 	LoginFieldInput,

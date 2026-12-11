@@ -14,7 +14,16 @@ import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as ProtectedRouteRouteImport } from './routes/_protected/route'
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
 import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in'
+import { Route as ProtectedApprovalsRouteImport } from './routes/_protected/approvals'
 import { Route as ProtectedDashboardRouteImport } from './routes/_protected/dashboard'
+import { Route as ProtectedDepartmentsRouteImport } from './routes/_protected/departments'
+import { Route as ProtectedEmployeesRouteImport } from './routes/_protected/employees'
+import { Route as ProtectedLeaveRequestsRouteImport } from './routes/_protected/leave-requests'
+import { Route as ProtectedLeaveTypesRouteImport } from './routes/_protected/leave-types'
+import { Route as ProtectedReportsRouteImport } from './routes/_protected/reports'
+import { Route as ProtectedMyLeaveBalanceRouteImport } from './routes/_protected/my-leave/balance'
+import { Route as ProtectedMyLeaveNewRouteImport } from './routes/_protected/my-leave/new'
+import { Route as ProtectedMyLeaveRequestsRouteImport } from './routes/_protected/my-leave/requests'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -39,23 +48,87 @@ const AuthSignInRoute = AuthSignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => AuthRouteRoute,
 } as any)
+const ProtectedApprovalsRoute = ProtectedApprovalsRouteImport.update({
+  id: '/approvals',
+  path: '/approvals',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
 const ProtectedDashboardRoute = ProtectedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => ProtectedRouteRoute,
 } as any)
+const ProtectedDepartmentsRoute = ProtectedDepartmentsRouteImport.update({
+  id: '/departments',
+  path: '/departments',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedEmployeesRoute = ProtectedEmployeesRouteImport.update({
+  id: '/employees',
+  path: '/employees',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedLeaveRequestsRoute = ProtectedLeaveRequestsRouteImport.update({
+  id: '/leave-requests',
+  path: '/leave-requests',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedLeaveTypesRoute = ProtectedLeaveTypesRouteImport.update({
+  id: '/leave-types',
+  path: '/leave-types',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedReportsRoute = ProtectedReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedMyLeaveBalanceRoute = ProtectedMyLeaveBalanceRouteImport.update({
+  id: '/my-leave/balance',
+  path: '/my-leave/balance',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedMyLeaveNewRoute = ProtectedMyLeaveNewRouteImport.update({
+  id: '/my-leave/new',
+  path: '/my-leave/new',
+  getParentRoute: () => ProtectedRouteRoute,
+} as any)
+const ProtectedMyLeaveRequestsRoute =
+  ProtectedMyLeaveRequestsRouteImport.update({
+    id: '/my-leave/requests',
+    path: '/my-leave/requests',
+    getParentRoute: () => ProtectedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/sign-in': typeof AuthSignInRoute
+  '/approvals': typeof ProtectedApprovalsRoute
   '/dashboard': typeof ProtectedDashboardRoute
+  '/departments': typeof ProtectedDepartmentsRoute
+  '/employees': typeof ProtectedEmployeesRoute
+  '/leave-requests': typeof ProtectedLeaveRequestsRoute
+  '/leave-types': typeof ProtectedLeaveTypesRoute
+  '/reports': typeof ProtectedReportsRoute
+  '/my-leave/balance': typeof ProtectedMyLeaveBalanceRoute
+  '/my-leave/new': typeof ProtectedMyLeaveNewRoute
+  '/my-leave/requests': typeof ProtectedMyLeaveRequestsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/sign-in': typeof AuthSignInRoute
+  '/approvals': typeof ProtectedApprovalsRoute
   '/dashboard': typeof ProtectedDashboardRoute
+  '/departments': typeof ProtectedDepartmentsRoute
+  '/employees': typeof ProtectedEmployeesRoute
+  '/leave-requests': typeof ProtectedLeaveRequestsRoute
+  '/leave-types': typeof ProtectedLeaveTypesRoute
+  '/reports': typeof ProtectedReportsRoute
+  '/my-leave/balance': typeof ProtectedMyLeaveBalanceRoute
+  '/my-leave/new': typeof ProtectedMyLeaveNewRoute
+  '/my-leave/requests': typeof ProtectedMyLeaveRequestsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -64,13 +137,48 @@ export interface FileRoutesById {
   '/_protected': typeof ProtectedRouteRouteWithChildren
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/sign-in': typeof AuthSignInRoute
+  '/_protected/approvals': typeof ProtectedApprovalsRoute
   '/_protected/dashboard': typeof ProtectedDashboardRoute
+  '/_protected/departments': typeof ProtectedDepartmentsRoute
+  '/_protected/employees': typeof ProtectedEmployeesRoute
+  '/_protected/leave-requests': typeof ProtectedLeaveRequestsRoute
+  '/_protected/leave-types': typeof ProtectedLeaveTypesRoute
+  '/_protected/reports': typeof ProtectedReportsRoute
+  '/_protected/my-leave/balance': typeof ProtectedMyLeaveBalanceRoute
+  '/_protected/my-leave/new': typeof ProtectedMyLeaveNewRoute
+  '/_protected/my-leave/requests': typeof ProtectedMyLeaveRequestsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/forgot-password' | '/sign-in' | '/dashboard'
+  fullPaths:
+    | '/'
+    | '/forgot-password'
+    | '/sign-in'
+    | '/approvals'
+    | '/dashboard'
+    | '/departments'
+    | '/employees'
+    | '/leave-requests'
+    | '/leave-types'
+    | '/reports'
+    | '/my-leave/balance'
+    | '/my-leave/new'
+    | '/my-leave/requests'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/forgot-password' | '/sign-in' | '/dashboard'
+  to:
+    | '/'
+    | '/forgot-password'
+    | '/sign-in'
+    | '/approvals'
+    | '/dashboard'
+    | '/departments'
+    | '/employees'
+    | '/leave-requests'
+    | '/leave-types'
+    | '/reports'
+    | '/my-leave/balance'
+    | '/my-leave/new'
+    | '/my-leave/requests'
   id:
     | '__root__'
     | '/'
@@ -78,7 +186,16 @@ export interface FileRouteTypes {
     | '/_protected'
     | '/_auth/forgot-password'
     | '/_auth/sign-in'
+    | '/_protected/approvals'
     | '/_protected/dashboard'
+    | '/_protected/departments'
+    | '/_protected/employees'
+    | '/_protected/leave-requests'
+    | '/_protected/leave-types'
+    | '/_protected/reports'
+    | '/_protected/my-leave/balance'
+    | '/_protected/my-leave/new'
+    | '/_protected/my-leave/requests'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -124,11 +241,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSignInRouteImport
       parentRoute: typeof AuthRouteRoute
     }
+    '/_protected/approvals': {
+      id: '/_protected/approvals'
+      path: '/approvals'
+      fullPath: '/approvals'
+      preLoaderRoute: typeof ProtectedApprovalsRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
     '/_protected/dashboard': {
       id: '/_protected/dashboard'
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof ProtectedDashboardRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/departments': {
+      id: '/_protected/departments'
+      path: '/departments'
+      fullPath: '/departments'
+      preLoaderRoute: typeof ProtectedDepartmentsRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/employees': {
+      id: '/_protected/employees'
+      path: '/employees'
+      fullPath: '/employees'
+      preLoaderRoute: typeof ProtectedEmployeesRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/leave-requests': {
+      id: '/_protected/leave-requests'
+      path: '/leave-requests'
+      fullPath: '/leave-requests'
+      preLoaderRoute: typeof ProtectedLeaveRequestsRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/leave-types': {
+      id: '/_protected/leave-types'
+      path: '/leave-types'
+      fullPath: '/leave-types'
+      preLoaderRoute: typeof ProtectedLeaveTypesRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/reports': {
+      id: '/_protected/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ProtectedReportsRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/my-leave/balance': {
+      id: '/_protected/my-leave/balance'
+      path: '/my-leave/balance'
+      fullPath: '/my-leave/balance'
+      preLoaderRoute: typeof ProtectedMyLeaveBalanceRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/my-leave/new': {
+      id: '/_protected/my-leave/new'
+      path: '/my-leave/new'
+      fullPath: '/my-leave/new'
+      preLoaderRoute: typeof ProtectedMyLeaveNewRouteImport
+      parentRoute: typeof ProtectedRouteRoute
+    }
+    '/_protected/my-leave/requests': {
+      id: '/_protected/my-leave/requests'
+      path: '/my-leave/requests'
+      fullPath: '/my-leave/requests'
+      preLoaderRoute: typeof ProtectedMyLeaveRequestsRouteImport
       parentRoute: typeof ProtectedRouteRoute
     }
   }
@@ -149,11 +329,29 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
 )
 
 interface ProtectedRouteRouteChildren {
+  ProtectedApprovalsRoute: typeof ProtectedApprovalsRoute
   ProtectedDashboardRoute: typeof ProtectedDashboardRoute
+  ProtectedDepartmentsRoute: typeof ProtectedDepartmentsRoute
+  ProtectedEmployeesRoute: typeof ProtectedEmployeesRoute
+  ProtectedLeaveRequestsRoute: typeof ProtectedLeaveRequestsRoute
+  ProtectedLeaveTypesRoute: typeof ProtectedLeaveTypesRoute
+  ProtectedReportsRoute: typeof ProtectedReportsRoute
+  ProtectedMyLeaveBalanceRoute: typeof ProtectedMyLeaveBalanceRoute
+  ProtectedMyLeaveNewRoute: typeof ProtectedMyLeaveNewRoute
+  ProtectedMyLeaveRequestsRoute: typeof ProtectedMyLeaveRequestsRoute
 }
 
 const ProtectedRouteRouteChildren: ProtectedRouteRouteChildren = {
+  ProtectedApprovalsRoute: ProtectedApprovalsRoute,
   ProtectedDashboardRoute: ProtectedDashboardRoute,
+  ProtectedDepartmentsRoute: ProtectedDepartmentsRoute,
+  ProtectedEmployeesRoute: ProtectedEmployeesRoute,
+  ProtectedLeaveRequestsRoute: ProtectedLeaveRequestsRoute,
+  ProtectedLeaveTypesRoute: ProtectedLeaveTypesRoute,
+  ProtectedReportsRoute: ProtectedReportsRoute,
+  ProtectedMyLeaveBalanceRoute: ProtectedMyLeaveBalanceRoute,
+  ProtectedMyLeaveNewRoute: ProtectedMyLeaveNewRoute,
+  ProtectedMyLeaveRequestsRoute: ProtectedMyLeaveRequestsRoute,
 }
 
 const ProtectedRouteRouteWithChildren = ProtectedRouteRoute._addFileChildren(
