@@ -31,3 +31,10 @@ export const monthLabel = (month: number) =>
 		month: "short",
 		timeZone: "UTC",
 	});
+
+// awal bulan (WIB) sebagai instan UTC, untuk filter kolom timestamptz
+export const startOfMonthJakarta = (today: Date) =>
+	new Date(
+		Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1) -
+			7 * 60 * 60 * 1000,
+	);
