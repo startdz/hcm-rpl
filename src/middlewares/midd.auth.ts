@@ -1,7 +1,7 @@
 import { createMiddleware } from "@tanstack/react-start";
-import { getAuthUser } from "#/functions/fn.auth";
 import type { Role } from "#/generated/prisma/client";
 import { AppError } from "#/lib/app-error";
+import { getAuthUser } from "#/lib/auth.server";
 
 export const authMiddleware = createMiddleware({ type: "function" }).server(
 	async ({ next }) => {

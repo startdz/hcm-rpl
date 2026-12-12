@@ -6,6 +6,7 @@ import {
 	LogOut,
 	Sparkles,
 } from "lucide-react";
+import { useLogoutMutation } from "#/hooks/mutations/mutation.auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
 	DropdownMenu,
@@ -46,6 +47,7 @@ function UserInfo({ user }: { user: User }) {
 
 export function NavUser({ user }: { user: User }) {
 	const { isMobile } = useSidebar();
+	const { mutate: logout } = useLogoutMutation();
 
 	return (
 		<SidebarMenu>
@@ -99,7 +101,7 @@ export function NavUser({ user }: { user: User }) {
 							</DropdownMenuItem>
 						</DropdownMenuGroup>
 						<DropdownMenuSeparator />
-						<DropdownMenuItem>
+						<DropdownMenuItem onClick={() => logout()}>
 							<LogOut />
 							Log out
 						</DropdownMenuItem>

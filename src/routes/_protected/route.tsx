@@ -32,6 +32,7 @@ export const Route = createFileRoute("/_protected")({
 
 export const ProtectedLayout = () => {
 	const { user } = Route.useRouteContext();
+
 	return (
 		<SidebarProvider>
 			<AppSidebar user={user} />
@@ -47,7 +48,7 @@ export const ProtectedLayout = () => {
 							<BreadcrumbList>
 								<BreadcrumbItem className="hidden md:block">
 									<BreadcrumbLink href="#">
-										Build Your Application
+										Human Capital Management - RPL
 									</BreadcrumbLink>
 								</BreadcrumbItem>
 								<BreadcrumbSeparator className="hidden md:block" />
