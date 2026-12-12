@@ -11,7 +11,7 @@ import {
 
 // Sementara ADMIN saja. Untuk membuka ke HR/MANAGER cukup tambah role di sini
 // (scope per role sudah ditangani di repository).
-const viewers = [requireRole("ADMIN")] as const;
+const viewers = [requireRole("ADMIN", "HR")] as const;
 
 export const listLeaveRequestsFn = createServerFn({ method: "GET" })
 	.middleware(viewers)

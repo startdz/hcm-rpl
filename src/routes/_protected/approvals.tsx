@@ -19,6 +19,7 @@ import {
 	TableRow,
 } from "#/components/ui/table";
 import { Textarea } from "#/components/ui/textarea";
+import type { Role } from "#/generated/prisma/client";
 import { useDecideApproval } from "#/hooks/mutations/mutation.approval";
 import {
 	type ApprovalHistoryItem,
@@ -42,10 +43,13 @@ import {
 	HrDecisionSchema,
 } from "#/schemas/schema.approval";
 
+const VIEWER_ROLES: Role[] = ["ADMIN", "HR"];
+
 export const Route = createFileRoute("/_protected/approvals")({
 	validateSearch: ApprovalFilterSchema,
 	beforeLoad: ({ context }) => {
-		if (context.user.role !== "HR") throw redirect({ to: "/dashboard" });
+		if (!VIEWER_ROLES.includes(context.user.role))
+			throw redirect({ to: "/dashboard" });
 	},
 	component: ApprovalsPage,
 });

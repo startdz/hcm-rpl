@@ -14,6 +14,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table";
+import type { Role } from "#/generated/prisma/client";
 import { departmentsQueryOptions } from "#/hooks/queries/query.department";
 import { leaveRequestsQueryOptions } from "#/hooks/queries/query.leave-request";
 import { leaveTypesQueryOptions } from "#/hooks/queries/query.leave-type";
@@ -26,12 +27,15 @@ import {
 	LeaveRequestFilterSchema,
 } from "#/schemas/schema.leave-request";
 
+const VIEWER_ROLES: Role[] = ["ADMIN", "HR"];
+
 export const Route = createFileRoute("/_protected/leave-requests")({
 	// param URL tidak valid = filter di-reset, bukan error
 	validateSearch: (search): LeaveRequestFilter =>
 		LeaveRequestFilterSchema.catch({}).parse(search),
 	beforeLoad: ({ context }) => {
-		if (context.user.role !== "ADMIN") throw redirect({ to: "/dashboard" });
+		if (!VIEWER_ROLES.includes(context.user.role))
+			throw redirect({ to: "/dashboard" });
 	},
 	component: LeaveRequestsPage,
 });
@@ -40,8 +44,13 @@ const selectClass =
 	"h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 function LeaveRequestsPage() {
+	const { user } = Route.useRouteContext();
+
 	const search = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
+	const isHr = user.role === "HR";
+	const goApprovals = () =>
+		navigate({ to: "/approvals", search: { tab: "pending" } });
 
 	const { data, isPending, isError, error, isPlaceholderData } = useQuery(
 		leaveRequestsQueryOptions(search),
@@ -75,6 +84,7 @@ function LeaveRequestsPage() {
 	};
 
 	const counts = data?.status_counts;
+	const pendingHr = counts?.PENDING_HR ?? 0;
 	const totalAll = counts
 		? Object.values(counts).reduce((a, b) => a + b, 0)
 		: 0;
@@ -94,10 +104,20 @@ function LeaveRequestsPage() {
 			<div>
 				<h1 className="font-semibold text-xl">Data Cuti</h1>
 				<p className="text-muted-foreground text-sm">
-					Pantau seluruh pengajuan cuti dan riwayat keputusannya. Persetujuan
-					dilakukan oleh manager dan HR.
+					{isHr
+						? "Pantau seluruh pengajuan cuti dan riwayat keputusannya. Keputusan final untuk pengajuan yang sudah disetujui manager dilakukan di halaman Persetujuan."
+						: "Pantau seluruh pengajuan cuti dan riwayat keputusannya. Persetujuan dilakukan oleh manager dan HR."}
 				</p>
 			</div>
+
+			{isHr && pendingHr > 0 && (
+				<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
+					<span>{pendingHr} pengajuan menunggu keputusan HR.</span>
+					<Button size="sm" onClick={goApprovals}>
+						Buka Persetujuan
+					</Button>
+				</div>
+			)}
 
 			{/* Ringkasan status */}
 			<div className="flex flex-wrap gap-2">
@@ -243,6 +263,16 @@ function LeaveRequestsPage() {
 									{formatDateTime(r.created_at)}
 								</TableCell>
 								<TableCell className="text-right">
+									{isHr && r.status === "PENDING_HR" && (
+										<Button
+											size="sm"
+											variant="outline"
+											className="mr-1"
+											onClick={goApprovals}
+										>
+											Putuskan
+										</Button>
+									)}
 									<Button
 										size="icon"
 										variant="ghost"
