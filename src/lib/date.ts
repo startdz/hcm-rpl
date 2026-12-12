@@ -38,3 +38,13 @@ export const startOfMonthJakarta = (today: Date) =>
 		Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1) -
 			7 * 60 * 60 * 1000,
 	);
+
+export const formatDateTime = (d: Date) =>
+	d.toLocaleString("id-ID", {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		timeZone: TZ,
+	});
