@@ -1,7 +1,7 @@
 import { fakerID_ID as faker } from '@faker-js/faker'
 import bcrypt from 'bcryptjs'
 import { PrismaPg } from '@prisma/adapter-pg'
-import { PrismaClient, Role, Gender } from '../src/generated/prisma/client.js'
+import { PrismaClient, Role, Gender, LeaveRequestStatus, ApprovalLevel, ApprovalDecision } from '../src/generated/prisma/client.js'
 import { getDatabaseUrl } from '../src/database-url.js'
 
 const adapter = new PrismaPg({
@@ -169,6 +169,95 @@ async function main() {
   )
   await prisma.leaveBalance.createMany({ data: balances })
   console.log(`✅ ${balances.length} leave balance (${year})`)
+
+    // ── 5b. Contoh pengajuan cuti (untuk uji halaman pemantauan) ──
+  const annual = leaveTypes.find((l) => l.name === 'Cuti Tahunan')!
+  const marriage = leaveTypes.find((l) => l.name === 'Cuti Menikah')!
+  const staff = created.filter((c) => c.role === 'STAFF')
+  const hr = created.find((c) => c.role === 'HR')!
+  const managerOf = (dept: string) =>
+    created.find((c) => c.role === 'MANAGER' && c.department === dept)!
+
+  const day = (month: number, d: number) => new Date(Date.UTC(year, month - 1, d))
+  const DAY_MS = 86_400_000
+
+  type Scenario = {
+    who: number // indeks di daftar staff
+    type: typeof annual
+    start: [number, number] // [bulan, tanggal]
+    end: [number, number]
+    status: LeaveRequestStatus
+    approvals: { level: ApprovalLevel; decision: ApprovalDecision; note?: string }[]
+  }
+
+  const scenarios: Scenario[] = [
+    { who: 0, type: annual, start: [1, 12], end: [1, 14], status: 'APPROVED',
+      approvals: [{ level: 'MANAGER', decision: 'APPROVED' }, { level: 'HR', decision: 'APPROVED' }] },
+    { who: 1, type: annual, start: [3, 9], end: [3, 13], status: 'APPROVED',
+      approvals: [{ level: 'MANAGER', decision: 'APPROVED' }, { level: 'HR', decision: 'APPROVED' }] },
+    { who: 2, type: annual, start: [5, 18], end: [5, 20], status: 'REJECTED',
+      approvals: [{ level: 'MANAGER', decision: 'REJECTED', note: 'Bentrok dengan jadwal proyek tim' }] },
+    { who: 3, type: annual, start: [7, 6], end: [7, 10], status: 'REJECTED',
+      approvals: [
+        { level: 'MANAGER', decision: 'APPROVED' },
+        { level: 'HR', decision: 'REJECTED', note: 'Kuota cuti department bulan ini sudah penuh' },
+      ] },
+    { who: 4, type: annual, start: [9, 21], end: [9, 22], status: 'REVISION',
+      approvals: [{ level: 'MANAGER', decision: 'REVISION', note: 'Bentrok dengan rekan satu department, mohon pilih tanggal lain' }] },
+    { who: 5, type: annual, start: [12, 22], end: [12, 24], status: 'PENDING_MANAGER', approvals: [] },
+    { who: 6, type: annual, start: [12, 29], end: [12, 31], status: 'PENDING_MANAGER', approvals: [] },
+    { who: 7, type: marriage, start: [11, 3], end: [11, 5], status: 'PENDING_HR',
+      approvals: [{ level: 'MANAGER', decision: 'APPROVED' }] },
+    { who: 8, type: annual, start: [10, 13], end: [10, 14], status: 'CANCELLED', approvals: [] },
+    { who: 10, type: annual, start: [2, 2], end: [2, 4], status: 'APPROVED',
+      approvals: [{ level: 'MANAGER', decision: 'APPROVED' }, { level: 'HR', decision: 'APPROVED' }] },
+    { who: 11, type: annual, start: [8, 18], end: [8, 18], status: 'APPROVED',
+      approvals: [{ level: 'MANAGER', decision: 'APPROVED' }, { level: 'HR', decision: 'APPROVED' }] },
+  ]
+
+  for (const s of scenarios) {
+    const emp = staff[s.who % staff.length]
+    const start = day(...s.start)
+    const end = day(...s.end)
+    const totalDays = Math.round((end.getTime() - start.getTime()) / DAY_MS) + 1 // kalender, bukan hari kerja
+    const requestedAt = new Date(start.getTime() - 14 * DAY_MS)
+
+    await prisma.leaveRequest.create({
+      data: {
+        employee_id: emp.id,
+        leave_type_id: s.type.id,
+        start_date: start,
+        end_date: end,
+        total_days: totalDays,
+        reason: faker.helpers.arrayElement([
+          'Keperluan keluarga',
+          'Istirahat dan liburan',
+          'Mengurus dokumen pribadi',
+          'Acara keluarga di luar kota',
+        ]),
+        status: s.status,
+        created_at: requestedAt,
+        approvals: {
+          create: s.approvals.map((a, i) => ({
+            level: a.level,
+            decision: a.decision,
+            note: a.note ?? null,
+            approver_id: a.level === 'HR' ? hr.id : managerOf(emp.department).id,
+            created_at: new Date(requestedAt.getTime() + (i + 1) * DAY_MS),
+          })),
+        },
+      },
+    })
+
+    // cuti yang sudah disetujui HR mengurangi jatah
+    if (s.status === 'APPROVED') {
+      await prisma.leaveBalance.updateMany({
+        where: { employee_id: emp.id, leave_type_id: s.type.id, year },
+        data: { used_days: { increment: totalDays } },
+      })
+    }
+  }
+  console.log(`✅ ${scenarios.length} contoh pengajuan cuti`)
 
   // ── 6. Ringkasan akun ──
   console.log(`\n🔑 Semua password: ${DEFAULT_PASSWORD}`)
