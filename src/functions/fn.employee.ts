@@ -1,21 +1,35 @@
 import { createServerFn } from "@tanstack/react-start";
-import z from "zod";
 import { requireRole } from "#/middlewares/midd.auth";
 import {
-	getEmployeeByIdRepoFn,
-	getEmployeesRepoFn,
+	createEmployeeRepoFn,
+	deleteEmployeeRepoFn,
+	listEmployeesRepoFn,
+	updateEmployeeRepoFn,
 } from "#/repositories/repo.employee";
+import {
+	EmployeeCreateSchema,
+	EmployeeIdSchema,
+	EmployeeUpdateSchema,
+} from "#/schemas/schema.employee";
 
-export const getEmployeesFn = createServerFn({ method: "GET" })
-	.middleware([requireRole("MANAGER", "HR", "ADMIN")])
-	.validator(z.object({ department_id: z.uuid().optional() }))
-	.handler(async ({ data, context }) =>
-		getEmployeesRepoFn(context.user, data.department_id),
-	);
+// `as const` supaya tipe context.user terbawa ke handler
+const adminOnly = [requireRole("ADMIN")] as const;
 
-export const getEmployeeByIdFn = createServerFn({ method: "GET" })
-	.middleware([requireRole("MANAGER", "HR", "ADMIN")])
-	.validator(z.object({ id: z.uuid() }))
-	.handler(async ({ data, context }) =>
-		getEmployeeByIdRepoFn(context.user, data.id),
-	);
+export const listEmployeesFn = createServerFn({ method: "GET" })
+	.middleware(adminOnly)
+	.handler(() => listEmployeesRepoFn());
+
+export const createEmployeeFn = createServerFn({ method: "POST" })
+	.middleware(adminOnly)
+	.validator(EmployeeCreateSchema)
+	.handler(({ data }) => createEmployeeRepoFn(data));
+
+export const updateEmployeeFn = createServerFn({ method: "POST" })
+	.middleware(adminOnly)
+	.validator(EmployeeUpdateSchema)
+	.handler(({ data, context }) => updateEmployeeRepoFn(data, context.user));
+
+export const deleteEmployeeFn = createServerFn({ method: "POST" })
+	.middleware(adminOnly)
+	.validator(EmployeeIdSchema)
+	.handler(({ data, context }) => deleteEmployeeRepoFn(data.id, context.user));
