@@ -180,12 +180,15 @@ async function main() {
 
   const day = (month: number, d: number) => new Date(Date.UTC(year, month - 1, d))
   const DAY_MS = 86_400_000
+  const now = new Date()
+  const baseDay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  const rel = (n: number) => new Date(baseDay + n * DAY_MS)
 
   type Scenario = {
     who: number // indeks di daftar staff
     type: typeof annual
-    start: [number, number] // [bulan, tanggal]
-    end: [number, number]
+    start: [number, number] | Date // <- boleh Date
+    end: [number, number] | Date 
     status: LeaveRequestStatus
     approvals: { level: ApprovalLevel; decision: ApprovalDecision; note?: string }[]
   }
@@ -197,13 +200,10 @@ async function main() {
       approvals: [{ level: 'MANAGER', decision: 'APPROVED' }, { level: 'HR', decision: 'APPROVED' }] },
     { who: 2, type: annual, start: [5, 18], end: [5, 20], status: 'REJECTED',
       approvals: [{ level: 'MANAGER', decision: 'REJECTED', note: 'Bentrok dengan jadwal proyek tim' }] },
-    { who: 3, type: annual, start: [7, 6], end: [7, 10], status: 'REJECTED',
-      approvals: [
-        { level: 'MANAGER', decision: 'APPROVED' },
-        { level: 'HR', decision: 'REJECTED', note: 'Kuota cuti department bulan ini sudah penuh' },
-      ] },
-    { who: 4, type: annual, start: [9, 21], end: [9, 22], status: 'REVISION',
-      approvals: [{ level: 'MANAGER', decision: 'REVISION', note: 'Bentrok dengan rekan satu department, mohon pilih tanggal lain' }] },
+     { who: 3, type: annual, start: rel(-1), end: rel(1), status: 'APPROVED',
+      approvals: [{ level: 'MANAGER', decision: 'APPROVED' }, { level: 'HR', decision: 'APPROVED' }] },
+    { who: 4, type: annual, start: rel(5), end: rel(7), status: 'APPROVED',
+      approvals: [{ level: 'MANAGER', decision: 'APPROVED' }, { level: 'HR', decision: 'APPROVED' }] },
     { who: 5, type: annual, start: [12, 22], end: [12, 24], status: 'PENDING_MANAGER', approvals: [] },
     { who: 6, type: annual, start: [12, 29], end: [12, 31], status: 'PENDING_MANAGER', approvals: [] },
     { who: 7, type: marriage, start: [11, 3], end: [11, 5], status: 'PENDING_HR',
@@ -217,8 +217,8 @@ async function main() {
 
   for (const s of scenarios) {
     const emp = staff[s.who % staff.length]
-    const start = day(...s.start)
-    const end = day(...s.end)
+    const start = s.start instanceof Date ? s.start : day(...s.start)
+    const end = s.end instanceof Date ? s.end : day(...s.end)
     const totalDays = Math.round((end.getTime() - start.getTime()) / DAY_MS) + 1 // kalender, bukan hari kerja
     const requestedAt = new Date(start.getTime() - 14 * DAY_MS)
 
