@@ -6,9 +6,11 @@ import { todayJakarta } from "#/lib/date.server";
 import { countWorkingDays, toUtcDate } from "#/lib/leave-days";
 import {
 	ACTIVE_STATUSES,
+	isExclusiveLeaveType,
 	isLeaveTypeApplicable,
 	PENDING_STATUSES,
 } from "#/lib/leave-rules";
+import type { LeaveStatus } from "#/schemas/schema.leave-request";
 import type {
 	LeaveRequestCreateInput,
 	LeaveRequestResubmitInput,
@@ -20,6 +22,25 @@ type Self = { id: string; gender: Gender };
 
 const fullName = (e: { first_name: string; last_name: string | null }) =>
 	[e.first_name, e.last_name].filter(Boolean).join(" ");
+
+export type SubmitLeaveResult =
+	| { ok: true; id: string; status: LeaveStatus }
+	| { ok: false; reason: "DATE_TAKEN"; message: string };
+
+// Bukan error sistem: diubah jadi hasil `ok: false` agar klien menampilkan AlertDialog
+class DateTakenError extends Error {}
+
+const dateFmt = new Intl.DateTimeFormat("id-ID", {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	timeZone: "UTC",
+});
+
+// Satu pengajuan per department pada satu waktu, supaya "siapa cepat dia dapat"
+// tetap benar walau dua orang menekan Ajukan bersamaan.
+const lockDepartment = (db: Db, departmentId: string) =>
+	db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${departmentId}::text))`;
 
 const yearRange = (year: number) => ({
 	gte: new Date(Date.UTC(year, 0, 1)),
@@ -156,7 +177,7 @@ const validateRequest = async (
 	if (total_days < 1) {
 		throw new AppError(
 			"VALIDATION",
-			"Rentang tanggal tidak memuat hari kerja (Senin–Jumat)",
+			"Rentang tanggal tidak memuat hari kerja (Senin-Jumat)",
 			422,
 		);
 	}
@@ -234,6 +255,32 @@ const validateRequest = async (
 		);
 	}
 
+	// STAFF: Cuti Tahunan tidak boleh bertepatan dengan rekan satu department.
+	// Pengajuan yang masih menahan: menunggu, revisi, disetujui (ditolak/dibatalkan tidak).
+	if (user.role === "STAFF" && isExclusiveLeaveType(leaveType.name)) {
+		const taken = await db.leaveRequest.findFirst({
+			where: {
+				leave_type_id: v.leave_type_id,
+				status: { in: ACTIVE_STATUSES },
+				employee_id: { not: self.id },
+				employee: {
+					department_id: user.department_id,
+					user: { role: "STAFF" },
+				},
+				start_date: { lte: end },
+				end_date: { gte: start },
+			},
+			orderBy: { created_at: "asc" },
+			select: { start_date: true, end_date: true },
+		});
+
+		if (taken) {
+			throw new DateTakenError(
+				`${leaveType.name} untuk periode ${dateFmt.format(taken.start_date)} – ${dateFmt.format(taken.end_date)} sudah diajukan oleh rekan satu department Anda dan bertepatan dengan tanggal pilihan Anda. Silakan pilih tanggal lain. Tanggal itu dapat diajukan lagi jika pengajuan tersebut ditolak atau dibatalkan.`,
+			);
+		}
+	}
+
 	// MANAGER: tidak boleh bentrok dengan manager lain di department yang sama
 	if (user.role === "MANAGER") {
 		const clash = await db.leaveRequest.findFirst({
@@ -266,37 +313,47 @@ const validateRequest = async (
 export const createMyLeaveRequestRepoFn = async (
 	values: LeaveRequestCreateInput,
 	user: AuthUser,
-) => {
+): Promise<SubmitLeaveResult> => {
 	const self = await getSelf(user);
 
-	return prisma.$transaction(async (tx) => {
-		const { start, end, total_days } = await validateRequest(
-			tx,
-			user,
-			self,
-			values,
-		);
+	try {
+		return await prisma.$transaction(async (tx) => {
+			await lockDepartment(tx, user.department_id);
+			const { start, end, total_days } = await validateRequest(
+				tx,
+				user,
+				self,
+				values,
+			);
 
-		return tx.leaveRequest.create({
-			data: {
-				employee_id: self.id,
-				leave_type_id: values.leave_type_id,
-				start_date: start,
-				end_date: end,
-				total_days,
-				reason: values.reason,
-				// manager: satu tahap, langsung ke HR
-				status: user.role === "MANAGER" ? "PENDING_HR" : "PENDING_MANAGER",
-			},
-			select: { id: true, status: true },
+			const created = await tx.leaveRequest.create({
+				data: {
+					employee_id: self.id,
+					leave_type_id: values.leave_type_id,
+					start_date: start,
+					end_date: end,
+					total_days,
+					reason: values.reason,
+					// manager: satu tahap, langsung ke HR
+					status: user.role === "MANAGER" ? "PENDING_HR" : "PENDING_MANAGER",
+				},
+				select: { id: true, status: true },
+			});
+
+			return { ok: true as const, ...created };
 		});
-	});
+	} catch (e) {
+		if (e instanceof DateTakenError) {
+			return { ok: false, reason: "DATE_TAKEN", message: e.message };
+		}
+		throw e;
+	}
 };
 
 export const resubmitMyLeaveRequestRepoFn = async (
 	values: LeaveRequestResubmitInput,
 	user: AuthUser,
-) => {
+): Promise<SubmitLeaveResult> => {
 	const self = await getSelf(user);
 
 	const current = await prisma.leaveRequest.findFirst({
@@ -313,37 +370,49 @@ export const resubmitMyLeaveRequestRepoFn = async (
 		);
 	}
 
-	return prisma.$transaction(async (tx) => {
-		const { start, end, total_days } = await validateRequest(
-			tx,
-			user,
-			self,
-			values,
-			values.id,
-		);
-
-		// riwayat keputusan lama tetap tersimpan; kembali ke antrean manager
-		const { count } = await tx.leaveRequest.updateMany({
-			where: { id: values.id, employee_id: self.id, status: "REVISION" },
-			data: {
-				leave_type_id: values.leave_type_id,
-				start_date: start,
-				end_date: end,
-				total_days,
-				reason: values.reason,
-				status: "PENDING_MANAGER",
-			},
-		});
-		if (count === 0) {
-			throw new AppError(
-				"CONFLICT",
-				"Pengajuan sudah berubah, muat ulang halaman",
-				409,
+	try {
+		return await prisma.$transaction(async (tx) => {
+			await lockDepartment(tx, user.department_id);
+			const { start, end, total_days } = await validateRequest(
+				tx,
+				user,
+				self,
+				values,
+				values.id,
 			);
-		}
 
-		return { id: values.id, status: "PENDING_MANAGER" as const };
-	});
+			// riwayat keputusan lama tetap tersimpan; kembali ke antrean manager
+			const { count } = await tx.leaveRequest.updateMany({
+				where: { id: values.id, employee_id: self.id, status: "REVISION" },
+				data: {
+					leave_type_id: values.leave_type_id,
+					start_date: start,
+					end_date: end,
+					total_days,
+					reason: values.reason,
+					status: "PENDING_MANAGER",
+				},
+			});
+			if (count === 0) {
+				throw new AppError(
+					"CONFLICT",
+					"Pengajuan sudah berubah, muat ulang halaman",
+					409,
+				);
+			}
+
+			return {
+				ok: true as const,
+				id: values.id,
+				status: "PENDING_MANAGER" as const,
+			};
+		});
+	} catch (e) {
+		if (e instanceof DateTakenError) {
+			return { ok: false, reason: "DATE_TAKEN", message: e.message };
+		}
+		throw e;
+	}
 };
 
 export const cancelMyLeaveRequestRepoFn = async (

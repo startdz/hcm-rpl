@@ -1,4 +1,5 @@
 import { useForm } from "@tanstack/react-form";
+import { useState } from "react";
 import { toYmd } from "#/lib/leave-days";
 import {
 	LeaveRequestCreateSchema,
@@ -19,6 +20,9 @@ export const useLeaveRequestForm = ({ item, onSuccess }: Options) => {
 	const create = useCreateLeaveRequestMutation();
 	const resubmit = useResubmitLeaveRequestMutation();
 
+	// pesan bentrok tanggal; tidak null = AlertDialog tampil
+	const [conflict, setConflict] = useState<string | null>(null);
+
 	const defaultValues: LeaveRequestFormInput = {
 		leave_type_id: item?.leave_type.id ?? "",
 		start_date: item ? toYmd(item.start_date) : "",
@@ -31,14 +35,17 @@ export const useLeaveRequestForm = ({ item, onSuccess }: Options) => {
 		validators: { onSubmit: LeaveRequestCreateSchema },
 		onSubmit: async ({ value }) => {
 			try {
-				if (item) {
-					await resubmit.mutateAsync({ data: { id: item.id, ...value } });
-				} else {
-					await create.mutateAsync({ data: value });
+				const result = item
+					? await resubmit.mutateAsync({ data: { id: item.id, ...value } })
+					: await create.mutateAsync({ data: value });
+
+				if (!result.ok) {
+					setConflict(result.message);
+					return;
 				}
 				onSuccess();
 			} catch {
-				// error sudah ditampilkan oleh mutation; form tetap terisi
+				// error lain sudah ditampilkan sebagai toast oleh mutation; form tetap terisi
 			}
 		},
 	});
@@ -54,5 +61,7 @@ export const useLeaveRequestForm = ({ item, onSuccess }: Options) => {
 		onSubmit,
 		isEdit: !!item,
 		isPending: create.isPending || resubmit.isPending,
+		conflict,
+		clearConflict: () => setConflict(null),
 	};
 };

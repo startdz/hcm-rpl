@@ -17,3 +17,10 @@ export const PENDING_STATUSES: LeaveStatus[] = [
 ];
 // status yang dianggap memakai tanggal tersebut
 export const ACTIVE_STATUSES: LeaveStatus[] = [...PENDING_STATUSES, "APPROVED"];
+
+// Jenis cuti yang tidak boleh bertepatan antar STAFF di department yang sama.
+// Sementara berbasis nama, sama seperti aturan gender di atas.
+const EXCLUSIVE_TYPES = ["cuti tahunan"];
+
+export const isExclusiveLeaveType = (name: string) =>
+	EXCLUSIVE_TYPES.includes(name.trim().toLowerCase());

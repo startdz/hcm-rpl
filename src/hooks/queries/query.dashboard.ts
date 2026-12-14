@@ -3,11 +3,13 @@ import {
 	getAdminDashboardFn,
 	getHrDashboardFn,
 	getManagerDashboardFn,
+	getStaffDashboardFn,
 } from "#/functions/fn.dashboard";
 import type {
 	getAdminDashboardRepoFn,
 	getHrDashboardRepoFn,
 	getManagerDashboardRepoFn,
+	getStaffDashboardRepoFn,
 } from "#/repositories/repo.dashboard";
 
 export type AdminDashboard = Awaited<
@@ -44,4 +46,14 @@ export const managerDashboardQueryOptions = () =>
 	queryOptions({
 		queryKey: [...dashboardKeys.all, "manager"] as const,
 		queryFn: () => getManagerDashboardFn(),
+	});
+
+export type StaffDashboardData = Awaited<
+	ReturnType<typeof getStaffDashboardRepoFn>
+>;
+
+export const staffDashboardQueryOptions = () =>
+	queryOptions({
+		queryKey: [...dashboardKeys.all, "staff"] as const,
+		queryFn: () => getStaffDashboardFn(),
 	});

@@ -2,6 +2,7 @@ import { prisma } from "#/db";
 import type { Prisma, Role } from "#/generated/prisma/client";
 import type { AuthUser } from "#/lib/auth.server";
 import { startOfMonthJakarta, todayInJakarta } from "#/lib/date";
+import { getMyBalancesRepoFn } from "./repo.my-leave";
 
 const UPCOMING_DAYS = 14;
 
@@ -544,6 +545,105 @@ export const getManagerDashboardRepoFn = async (user: AuthUser) => {
 			quota: b.quota,
 			used: b.used_days,
 			remaining: b.quota - b.used_days,
+		})),
+	};
+};
+
+export const getStaffDashboardRepoFn = async (user: AuthUser) => {
+	const today = todayJakarta();
+	const year = today.getUTCFullYear();
+	const mine = { employee_id: user.employee_id };
+
+	const [profile, balances, statusGroups, nextLeave, recent] =
+		await Promise.all([
+			prisma.employee.findUnique({
+				where: { id: user.employee_id },
+				select: {
+					first_name: true,
+					last_name: true,
+					phone: true,
+					gender: true,
+					date_birth: true,
+					full_address: true,
+					department: { select: { name: true } },
+					user: { select: { email: true, username: true } },
+				},
+			}),
+			getMyBalancesRepoFn(user), // sekaligus memastikan jatah tahun berjalan ada
+			prisma.leaveRequest.groupBy({
+				by: ["status"],
+				where: {
+					...mine,
+					start_date: {
+						gte: new Date(Date.UTC(year, 0, 1)),
+						lte: new Date(Date.UTC(year, 11, 31)),
+					},
+				},
+				_count: { _all: true },
+			}),
+			prisma.leaveRequest.findFirst({
+				where: { ...mine, status: "APPROVED", end_date: { gte: today } },
+				orderBy: { start_date: "asc" },
+				select: {
+					id: true,
+					start_date: true,
+					end_date: true,
+					total_days: true,
+					leave_type: { select: { name: true } },
+				},
+			}),
+			prisma.leaveRequest.findMany({
+				where: mine,
+				orderBy: { created_at: "desc" },
+				take: 3,
+				select: {
+					id: true,
+					start_date: true,
+					end_date: true,
+					total_days: true,
+					status: true,
+					leave_type: { select: { name: true } },
+				},
+			}),
+		]);
+
+	const count = (s: string) =>
+		statusGroups.find((g) => g.status === s)?._count._all ?? 0;
+
+	return {
+		today,
+		year,
+		profile: profile && {
+			name: fullName(profile),
+			department: profile.department.name,
+			email: profile.user?.email ?? null,
+			username: profile.user?.username ?? null,
+			phone: profile.phone,
+			gender: profile.gender,
+			date_birth: profile.date_birth,
+			address: profile.full_address,
+		},
+		balances: balances.balances.filter((b) => b.is_active),
+		stats: {
+			waiting: count("PENDING_MANAGER") + count("PENDING_HR"),
+			revision: count("REVISION"),
+			approved: count("APPROVED"),
+			rejected: count("REJECTED"),
+		},
+		next_leave: nextLeave && {
+			id: nextLeave.id,
+			leave_type: nextLeave.leave_type.name,
+			start_date: nextLeave.start_date,
+			end_date: nextLeave.end_date,
+			total_days: nextLeave.total_days,
+		},
+		recent: recent.map((r) => ({
+			id: r.id,
+			leave_type: r.leave_type.name,
+			start_date: r.start_date,
+			end_date: r.end_date,
+			total_days: r.total_days,
+			status: r.status,
 		})),
 	};
 };

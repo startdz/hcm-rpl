@@ -4,6 +4,7 @@ import {
 	getAdminDashboardRepoFn,
 	getHrDashboardRepoFn,
 	getManagerDashboardRepoFn,
+	getStaffDashboardRepoFn,
 } from "#/repositories/repo.dashboard";
 
 export const getAdminDashboardFn = createServerFn({ method: "GET" })
@@ -17,3 +18,7 @@ export const getHrDashboardFn = createServerFn({ method: "GET" })
 export const getManagerDashboardFn = createServerFn({ method: "GET" })
 	.middleware([requireRole("MANAGER")] as const)
 	.handler(({ context }) => getManagerDashboardRepoFn(context.user));
+
+export const getStaffDashboardFn = createServerFn({ method: "GET" })
+	.middleware([requireRole("STAFF")] as const)
+	.handler(({ context }) => getStaffDashboardRepoFn(context.user));
