@@ -14,9 +14,11 @@ import {
 
 // `as const` supaya tipe context.user terbawa ke handler
 const adminOnly = [requireRole("ADMIN")] as const;
+// HR hanya boleh membaca daftar karyawan
+const readers = [requireRole("ADMIN", "HR")] as const;
 
 export const listEmployeesFn = createServerFn({ method: "GET" })
-	.middleware(adminOnly)
+	.middleware(readers)
 	.handler(() => listEmployeesRepoFn());
 
 export const createEmployeeFn = createServerFn({ method: "POST" })

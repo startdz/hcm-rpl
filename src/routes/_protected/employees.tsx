@@ -23,6 +23,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "#/components/ui/table";
+import type { Role } from "#/generated/prisma/client";
 import { useDeleteEmployeeMutation } from "#/hooks/mutations/mutation.employee";
 import {
 	type EmployeeItem,
@@ -30,9 +31,12 @@ import {
 } from "#/hooks/queries/query.employee";
 import { ROLE_LABEL } from "#/schemas/schema.employee";
 
+const VIEWER_ROLES: Role[] = ["ADMIN", "HR"];
+
 export const Route = createFileRoute("/_protected/employees")({
 	beforeLoad: ({ context }) => {
-		if (context.user.role !== "ADMIN") throw redirect({ to: "/dashboard" });
+		if (!VIEWER_ROLES.includes(context.user.role))
+			throw redirect({ to: "/dashboard" });
 	},
 	component: EmployeesPage,
 });
@@ -47,6 +51,8 @@ const fullName = (e: EmployeeItem) =>
 
 function EmployeesPage() {
 	const { user: me } = Route.useRouteContext();
+	const isAdmin = me.role === "ADMIN";
+	const colSpan = isAdmin ? 6 : 5;
 	const { data, isPending, isError, error } = useQuery(employeesQueryOptions());
 	const deleteMutation = useDeleteEmployeeMutation();
 
@@ -70,12 +76,16 @@ function EmployeesPage() {
 				<div>
 					<h1 className="font-semibold text-xl">Karyawan</h1>
 					<p className="text-muted-foreground text-sm">
-						Kelola data karyawan dan akun login.
+						{isAdmin
+							? "Kelola data karyawan dan akun login."
+							: "Daftar karyawan dan role akunnya."}
 					</p>
 				</div>
-				<Button onClick={() => setDialog({ mode: "create" })}>
-					<Plus /> Tambah
-				</Button>
+				{isAdmin && (
+					<Button onClick={() => setDialog({ mode: "create" })}>
+						<Plus /> Tambah
+					</Button>
+				)}
 			</div>
 
 			<div className="rounded-lg border">
@@ -87,14 +97,14 @@ function EmployeesPage() {
 							<TableHead>Department</TableHead>
 							<TableHead>Role</TableHead>
 							<TableHead>Status</TableHead>
-							<TableHead className="text-right">Aksi</TableHead>
+							{isAdmin && <TableHead className="text-right">Aksi</TableHead>}
 						</TableRow>
 					</TableHeader>
 					<TableBody>
 						{isPending && (
 							<TableRow>
 								<TableCell
-									colSpan={6}
+									colSpan={colSpan}
 									className="text-center text-muted-foreground"
 								>
 									Memuat data...
@@ -149,30 +159,32 @@ function EmployeesPage() {
 											{item.is_active ? "Aktif" : "Nonaktif"}
 										</Badge>
 									</TableCell>
-									<TableCell className="text-right">
-										<div className="flex justify-end gap-1">
-											<Button
-												size="icon"
-												variant="ghost"
-												aria-label={`Edit ${fullName(item)}`}
-												onClick={() => setDialog({ mode: "edit", item })}
-											>
-												<Pencil />
-											</Button>
-											<Button
-												size="icon"
-												variant="ghost"
-												aria-label={`Hapus ${fullName(item)}`}
-												disabled={isMe}
-												title={
-													isMe ? "Tidak bisa menghapus akun sendiri" : "Hapus"
-												}
-												onClick={() => setDeleteTarget(item)}
-											>
-												<Trash2 />
-											</Button>
-										</div>
-									</TableCell>
+									{isAdmin && (
+										<TableCell className="text-right">
+											<div className="flex justify-end gap-1">
+												<Button
+													size="icon"
+													variant="ghost"
+													aria-label={`Edit ${fullName(item)}`}
+													onClick={() => setDialog({ mode: "edit", item })}
+												>
+													<Pencil />
+												</Button>
+												<Button
+													size="icon"
+													variant="ghost"
+													aria-label={`Hapus ${fullName(item)}`}
+													disabled={isMe}
+													title={
+														isMe ? "Tidak bisa menghapus akun sendiri" : "Hapus"
+													}
+													onClick={() => setDeleteTarget(item)}
+												>
+													<Trash2 />
+												</Button>
+											</div>
+										</TableCell>
+									)}
 								</TableRow>
 							);
 						})}
@@ -180,31 +192,37 @@ function EmployeesPage() {
 				</Table>
 			</div>
 
-			<EmployeeDialog
-				open={dialog !== null}
-				onOpenChange={(open) => !open && setDialog(null)}
-				item={dialog?.mode === "edit" ? dialog.item : undefined}
-			/>
+			{isAdmin && (
+				<>
+					<EmployeeDialog
+						open={dialog !== null}
+						onOpenChange={(open) => !open && setDialog(null)}
+						item={dialog?.mode === "edit" ? dialog.item : undefined}
+					/>
 
-			<AlertDialog
-				open={deleteTarget !== null}
-				onOpenChange={(open) => !open && setDeleteTarget(null)}
-			>
-				<AlertDialogContent>
-					<AlertDialogHeader>
-						<AlertDialogTitle>Hapus karyawan?</AlertDialogTitle>
-						<AlertDialogDescription>
-							{deleteTarget && fullName(deleteTarget)} beserta akun loginnya
-							akan dihapus permanen. Jika sudah punya riwayat cuti, gunakan
-							Nonaktifkan.
-						</AlertDialogDescription>
-					</AlertDialogHeader>
-					<AlertDialogFooter>
-						<AlertDialogCancel>Batal</AlertDialogCancel>
-						<AlertDialogAction onClick={confirmDelete}>Hapus</AlertDialogAction>
-					</AlertDialogFooter>
-				</AlertDialogContent>
-			</AlertDialog>
+					<AlertDialog
+						open={deleteTarget !== null}
+						onOpenChange={(open) => !open && setDeleteTarget(null)}
+					>
+						<AlertDialogContent>
+							<AlertDialogHeader>
+								<AlertDialogTitle>Hapus karyawan?</AlertDialogTitle>
+								<AlertDialogDescription>
+									{deleteTarget && fullName(deleteTarget)} beserta akun loginnya
+									akan dihapus permanen. Jika sudah punya riwayat cuti, gunakan
+									Nonaktifkan.
+								</AlertDialogDescription>
+							</AlertDialogHeader>
+							<AlertDialogFooter>
+								<AlertDialogCancel>Batal</AlertDialogCancel>
+								<AlertDialogAction onClick={confirmDelete}>
+									Hapus
+								</AlertDialogAction>
+							</AlertDialogFooter>
+						</AlertDialogContent>
+					</AlertDialog>
+				</>
+			)}
 		</div>
 	);
 }
