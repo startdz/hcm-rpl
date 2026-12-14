@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { ManagerApproval } from "#/components/containers/widgets/manager-approval";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
@@ -43,7 +44,7 @@ import {
 	HrDecisionSchema,
 } from "#/schemas/schema.approval";
 
-const VIEWER_ROLES: Role[] = ["ADMIN", "HR"];
+const VIEWER_ROLES: Role[] = ["ADMIN", "HR", "MANAGER"];
 
 export const Route = createFileRoute("/_protected/approvals")({
 	validateSearch: ApprovalFilterSchema,
@@ -61,10 +62,13 @@ const errMsg = (e: unknown) =>
 	typeof e === "string" ? e : ((e as { message?: string })?.message ?? "");
 
 function ApprovalsPage() {
+	const { user } = Route.useRouteContext();
+
 	const search = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
 	const tab = search.tab ?? "pending";
 	const filter: ApprovalFilter = { department_id: search.department_id };
+	const isManager = user.role === "MANAGER";
 
 	const pending = useQuery({
 		...pendingApprovalsQueryOptions(filter),
@@ -82,6 +86,8 @@ function ApprovalsPage() {
 
 	const setSearch = (patch: Partial<ApprovalFilter>) =>
 		navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
+
+	if (isManager) return <ManagerApproval />;
 
 	return (
 		<div className="flex flex-col gap-6 p-4">
@@ -502,7 +508,7 @@ function ReviewPanel({
 							{options.map((o) => (
 								<label
 									key={o.value}
-									className="flex cursor-pointer flex-col gap-0.5 rounded-md border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent"
+									className="flex cursor-pointer flex-col gap-0.5 rounded-md border p-3 text-sm has-checked:border-primary has-checked:bg-accent"
 								>
 									<span className="flex items-center gap-2 font-medium">
 										<input

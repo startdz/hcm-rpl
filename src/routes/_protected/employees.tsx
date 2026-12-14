@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { EmployeeDialog } from "#/components/common/employee-dialog";
+import { TeamDepartment } from "#/components/containers/widgets/team";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -31,7 +32,7 @@ import {
 } from "#/hooks/queries/query.employee";
 import { ROLE_LABEL } from "#/schemas/schema.employee";
 
-const VIEWER_ROLES: Role[] = ["ADMIN", "HR"];
+const VIEWER_ROLES: Role[] = ["ADMIN", "HR", "MANAGER"];
 
 export const Route = createFileRoute("/_protected/employees")({
 	beforeLoad: ({ context }) => {
@@ -52,6 +53,7 @@ const fullName = (e: EmployeeItem) =>
 function EmployeesPage() {
 	const { user: me } = Route.useRouteContext();
 	const isAdmin = me.role === "ADMIN";
+	const isManager = me.role === "MANAGER";
 	const colSpan = isAdmin ? 6 : 5;
 	const { data, isPending, isError, error } = useQuery(employeesQueryOptions());
 	const deleteMutation = useDeleteEmployeeMutation();
@@ -69,6 +71,8 @@ function EmployeesPage() {
 			setDeleteTarget(null);
 		}
 	};
+
+	if (isManager) return <TeamDepartment />;
 
 	return (
 		<div className="flex flex-col gap-4 p-4">

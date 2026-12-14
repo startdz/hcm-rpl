@@ -19,3 +19,36 @@ export const HrDecisionSchema = z
 	});
 
 export type HrDecisionInput = z.infer<typeof HrDecisionSchema>;
+
+export const MANAGER_DECISIONS = ["APPROVED", "REJECTED", "REVISION"] as const;
+export type ManagerDecision = (typeof MANAGER_DECISIONS)[number];
+
+const decisionShape = {
+	decision: z.enum(MANAGER_DECISIONS),
+	note: z.string().trim().max(500, { error: "Maksimal 500 karakter" }),
+};
+
+// tolak / minta revisi wajib disertai alasan
+const requireNote = (
+	v: { decision: ManagerDecision; note: string },
+	ctx: z.RefinementCtx,
+) => {
+	if (v.decision !== "APPROVED" && v.note.length < 5) {
+		ctx.addIssue({
+			code: "custom",
+			path: ["note"],
+			message:
+				"Catatan wajib diisi (minimal 5 karakter) untuk menolak atau meminta revisi",
+		});
+	}
+};
+
+export const ManagerDecisionFormSchema = z
+	.object(decisionShape)
+	.superRefine(requireNote);
+
+export const ManagerDecisionSchema = z
+	.object({ id: z.uuid(), ...decisionShape })
+	.superRefine(requireNote);
+
+export type ManagerDecisionInput = z.infer<typeof ManagerDecisionSchema>;

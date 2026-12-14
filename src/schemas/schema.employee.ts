@@ -84,6 +84,10 @@ export const EmployeeUpdateSchema = EmployeeEditFormSchema.extend({
 });
 export const EmployeeIdSchema = z.object({ id: z.uuid() });
 
+export const EmployeeListFilterSchema = z.object({
+	department_id: z.uuid().optional(),
+});
+
 export type EmployeeFormInput = z.input<typeof EmployeeCreateSchema>;
 export type EmployeeCreateInput = z.infer<typeof EmployeeCreateSchema>;
 export type EmployeeUpdateInput = z.infer<typeof EmployeeUpdateSchema>;

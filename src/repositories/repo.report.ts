@@ -1,5 +1,5 @@
 import { prisma } from "#/db";
-import { AppError } from "#/lib/app-error";
+import { resolveDepartmentId } from "#/lib/access-scope.server";
 import type { AuthUser } from "#/lib/auth.server";
 import type { ReportFilter } from "#/schemas/schema.report";
 
@@ -8,24 +8,24 @@ const fullName = (e: { first_name: string; last_name: string | null }) =>
 
 // ADMIN/HR boleh semua department; MANAGER dikunci ke department sendiri
 // (meminta department lain = ditolak); STAFF tidak punya akses laporan.
-const resolveDepartmentId = (user: AuthUser, requested?: string) => {
-	switch (user.role) {
-		case "ADMIN":
-		case "HR":
-			return requested;
-		case "MANAGER":
-			if (requested && requested !== user.department_id) {
-				throw new AppError(
-					"FORBIDDEN",
-					"Anda tidak boleh mengakses laporan department lain",
-					403,
-				);
-			}
-			return user.department_id;
-		default:
-			throw new AppError("FORBIDDEN", "Anda tidak memiliki akses", 403);
-	}
-};
+// const resolveDepartmentId = (user: AuthUser, requested?: string) => {
+// 	switch (user.role) {
+// 		case "ADMIN":
+// 		case "HR":
+// 			return requested;
+// 		case "MANAGER":
+// 			if (requested && requested !== user.department_id) {
+// 				throw new AppError(
+// 					"FORBIDDEN",
+// 					"Anda tidak boleh mengakses laporan department lain",
+// 					403,
+// 				);
+// 			}
+// 			return user.department_id;
+// 		default:
+// 			throw new AppError("FORBIDDEN", "Anda tidak memiliki akses", 403);
+// 	}
+// };
 
 export const getLeaveReportRepoFn = async (
 	filter: ReportFilter,

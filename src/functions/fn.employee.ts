@@ -3,12 +3,14 @@ import { requireRole } from "#/middlewares/midd.auth";
 import {
 	createEmployeeRepoFn,
 	deleteEmployeeRepoFn,
+	getEmployeesRepoFn,
 	listEmployeesRepoFn,
 	updateEmployeeRepoFn,
 } from "#/repositories/repo.employee";
 import {
 	EmployeeCreateSchema,
 	EmployeeIdSchema,
+	EmployeeListFilterSchema,
 	EmployeeUpdateSchema,
 } from "#/schemas/schema.employee";
 
@@ -35,3 +37,11 @@ export const deleteEmployeeFn = createServerFn({ method: "POST" })
 	.middleware(adminOnly)
 	.validator(EmployeeIdSchema)
 	.handler(({ data, context }) => deleteEmployeeRepoFn(data.id, context.user));
+
+// Sementara MANAGER saja. HR menyusul: cukup tambah "HR" di requireRole.
+export const getEmployeesFn = createServerFn({ method: "GET" })
+	.middleware([requireRole("MANAGER")] as const)
+	.validator(EmployeeListFilterSchema)
+	.handler(({ data, context }) =>
+		getEmployeesRepoFn(context.user, data.department_id),
+	);

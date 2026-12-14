@@ -17,7 +17,7 @@ import {
 import type { Role } from "#/generated/prisma/client";
 import { departmentsQueryOptions } from "#/hooks/queries/query.department";
 import { leaveRequestsQueryOptions } from "#/hooks/queries/query.leave-request";
-import { leaveTypesQueryOptions } from "#/hooks/queries/query.leave-type";
+import { leaveTypeOptionsQueryOptions } from "#/hooks/queries/query.leave-type";
 import { formatDate, formatDateTime } from "#/lib/format";
 import {
 	LEAVE_REQUEST_PAGE_SIZE,
@@ -27,7 +27,7 @@ import {
 	LeaveRequestFilterSchema,
 } from "#/schemas/schema.leave-request";
 
-const VIEWER_ROLES: Role[] = ["ADMIN", "HR"];
+const VIEWER_ROLES: Role[] = ["ADMIN", "HR", "MANAGER"];
 
 export const Route = createFileRoute("/_protected/leave-requests")({
 	// param URL tidak valid = filter di-reset, bukan error
@@ -49,14 +49,19 @@ function LeaveRequestsPage() {
 	const search = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
 	const isHr = user.role === "HR";
+	const isManager = user.role === "MANAGER";
 	const goApprovals = () =>
 		navigate({ to: "/approvals", search: { tab: "pending" } });
 
 	const { data, isPending, isError, error, isPlaceholderData } = useQuery(
 		leaveRequestsQueryOptions(search),
 	);
-	const departments = useQuery(departmentsQueryOptions());
-	const leaveTypes = useQuery(leaveTypesQueryOptions());
+
+	const departments = useQuery({
+		...departmentsQueryOptions(),
+		enabled: !isManager, // fungsi ini ADMIN-only; manager tidak butuh
+	});
+	const leaveTypes = useQuery(leaveTypeOptionsQueryOptions());
 
 	const [detailId, setDetailId] = useState<string | null>(null);
 	const [q, setQ] = useState(search.q ?? "");
@@ -104,9 +109,11 @@ function LeaveRequestsPage() {
 			<div>
 				<h1 className="font-semibold text-xl">Data Cuti</h1>
 				<p className="text-muted-foreground text-sm">
-					{isHr
-						? "Pantau seluruh pengajuan cuti dan riwayat keputusannya. Keputusan final untuk pengajuan yang sudah disetujui manager dilakukan di halaman Persetujuan."
-						: "Pantau seluruh pengajuan cuti dan riwayat keputusannya. Persetujuan dilakukan oleh manager dan HR."}
+					{isManager
+						? "Pengajuan cuti karyawan di department Anda beserta statusnya. Hanya untuk dilihat; peninjauan dilakukan di menu Review Pengajuan."
+						: isHr
+							? "Pantau seluruh pengajuan cuti dan riwayat keputusannya. Keputusan final untuk pengajuan yang sudah disetujui manager dilakukan di halaman Persetujuan."
+							: "Pantau seluruh pengajuan cuti dan riwayat keputusannya. Persetujuan dilakukan oleh manager dan HR."}
 				</p>
 			</div>
 
@@ -149,20 +156,22 @@ function LeaveRequestsPage() {
 					value={q}
 					onChange={(e) => setQ(e.target.value)}
 				/>
-				<select
-					className={selectClass}
-					value={search.department_id ?? ""}
-					onChange={(e) =>
-						setFilter({ department_id: e.target.value || undefined })
-					}
-				>
-					<option value="">Semua department</option>
-					{departments.data?.map((d) => (
-						<option key={d.id} value={d.id}>
-							{d.name}
-						</option>
-					))}
-				</select>
+				{!isManager && (
+					<select
+						className={selectClass}
+						value={search.department_id ?? ""}
+						onChange={(e) =>
+							setFilter({ department_id: e.target.value || undefined })
+						}
+					>
+						<option value="">Semua department</option>
+						{departments.data?.map((d) => (
+							<option key={d.id} value={d.id}>
+								{d.name}
+							</option>
+						))}
+					</select>
+				)}
 				<select
 					className={selectClass}
 					value={search.leave_type_id ?? ""}
@@ -249,7 +258,14 @@ function LeaveRequestsPage() {
 						)}
 						{data?.rows.map((r) => (
 							<TableRow key={r.id}>
-								<TableCell className="font-medium">{r.employee_name}</TableCell>
+								<TableCell className="font-medium">
+									{r.employee_name}
+									{r.is_mine && (
+										<span className="ml-2 text-muted-foreground text-xs">
+											(Anda)
+										</span>
+									)}
+								</TableCell>
 								<TableCell>{r.department}</TableCell>
 								<TableCell>{r.leave_type}</TableCell>
 								<TableCell className="whitespace-nowrap">

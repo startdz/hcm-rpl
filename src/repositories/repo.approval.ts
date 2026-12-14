@@ -4,6 +4,7 @@ import type { AuthUser } from "#/lib/auth.server";
 import type {
 	ApprovalFilter,
 	HrDecisionInput,
+	ManagerDecisionInput,
 } from "#/schemas/schema.approval";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -297,3 +298,192 @@ export const decideHrApprovalRepoFn = (
 
 		return { id: request.id, status: input.decision };
 	});
+
+// Antrean review manager: hanya department sendiri, bukan pengajuan sendiri
+export const listManagerQueueRepoFn = async (user: AuthUser) => {
+	const rows = await prisma.leaveRequest.findMany({
+		where: {
+			status: "PENDING_MANAGER",
+			employee_id: { not: user.employee_id },
+			employee: { department_id: user.department_id },
+		},
+		orderBy: { created_at: "asc" }, // yang paling lama menunggu di atas
+		select: {
+			id: true,
+			employee_id: true,
+			leave_type_id: true,
+			start_date: true,
+			end_date: true,
+			total_days: true,
+			reason: true,
+			created_at: true,
+			leave_type: { select: { name: true } },
+			employee: { select: { first_name: true, last_name: true } },
+			// riwayat keputusan sebelumnya (mis. pernah diminta revisi)
+			approvals: {
+				orderBy: { created_at: "asc" },
+				select: {
+					level: true,
+					decision: true,
+					note: true,
+					created_at: true,
+					approver: { select: { first_name: true, last_name: true } },
+				},
+			},
+		},
+	});
+
+	if (rows.length === 0) return [];
+
+	// ── Jadwal bertabrakan di department ──
+	const minStart = new Date(
+		Math.min(...rows.map((r) => r.start_date.getTime())),
+	);
+	const maxEnd = new Date(Math.max(...rows.map((r) => r.end_date.getTime())));
+
+	const others = await prisma.leaveRequest.findMany({
+		where: {
+			status: { in: ["APPROVED", "PENDING_HR", "PENDING_MANAGER"] },
+			employee: { department_id: user.department_id },
+			start_date: { lte: maxEnd },
+			end_date: { gte: minStart },
+		},
+		select: {
+			id: true,
+			start_date: true,
+			end_date: true,
+			status: true,
+			employee: { select: { first_name: true, last_name: true } },
+		},
+	});
+
+	// ── Sisa jatah pemohon (informasi saja) ──
+	const yearOf = (d: Date) => d.getUTCFullYear();
+	const balances = await prisma.leaveBalance.findMany({
+		where: {
+			OR: rows.map((r) => ({
+				employee_id: r.employee_id,
+				leave_type_id: r.leave_type_id,
+				year: yearOf(r.start_date),
+			})),
+		},
+		select: {
+			employee_id: true,
+			leave_type_id: true,
+			year: true,
+			quota: true,
+			used_days: true,
+		},
+	});
+	const balanceKey = (e: string, t: string, y: number) => `${e}:${t}:${y}`;
+	const balanceMap = new Map(
+		balances.map((b) => [
+			balanceKey(b.employee_id, b.leave_type_id, b.year),
+			b,
+		]),
+	);
+
+	return rows.map((r) => {
+		const b = balanceMap.get(
+			balanceKey(r.employee_id, r.leave_type_id, yearOf(r.start_date)),
+		);
+
+		return {
+			id: r.id,
+			employee_name: fullName(r.employee),
+			leave_type: r.leave_type.name,
+			start_date: r.start_date,
+			end_date: r.end_date,
+			total_days: r.total_days,
+			reason: r.reason,
+			created_at: r.created_at,
+			balance: b
+				? {
+						quota: b.quota,
+						used: b.used_days,
+						remaining: b.quota - b.used_days,
+					}
+				: null,
+			overlaps: others
+				.filter(
+					(o) =>
+						o.id !== r.id &&
+						o.start_date <= r.end_date &&
+						o.end_date >= r.start_date,
+				)
+				.map((o) => ({
+					id: o.id,
+					employee_name: fullName(o.employee),
+					start_date: o.start_date,
+					end_date: o.end_date,
+					status: o.status,
+				})),
+			history: r.approvals.map((a) => ({
+				level: a.level,
+				decision: a.decision,
+				note: a.note,
+				created_at: a.created_at,
+				approver_name: fullName(a.approver),
+			})),
+		};
+	});
+};
+
+const NEXT_STATUS = {
+	APPROVED: "PENDING_HR", // lanjut ke HR (keputusan final)
+	REJECTED: "REJECTED",
+	REVISION: "REVISION",
+} as const;
+
+export const decideAsManagerRepoFn = async (
+	values: ManagerDecisionInput,
+	user: AuthUser,
+) => {
+	// scope department ada di WHERE: ID pengajuan department lain = tidak ditemukan
+	const request = await prisma.leaveRequest.findFirst({
+		where: {
+			id: values.id,
+			employee: { department_id: user.department_id },
+		},
+		select: { id: true, status: true, employee_id: true },
+	});
+
+	if (!request) {
+		throw new AppError("NOT_FOUND", "Pengajuan cuti tidak ditemukan", 404);
+	}
+	if (request.employee_id === user.employee_id) {
+		throw new AppError(
+			"FORBIDDEN",
+			"Anda tidak dapat memutuskan pengajuan cuti sendiri",
+			403,
+		);
+	}
+	if (request.status !== "PENDING_MANAGER") {
+		throw new AppError("CONFLICT", "Pengajuan ini sudah diproses", 409);
+	}
+
+	const nextStatus = NEXT_STATUS[values.decision];
+
+	await prisma.$transaction(async (tx) => {
+		// updateMany + syarat status = aman dari dua manager yang menekan bersamaan
+		const { count } = await tx.leaveRequest.updateMany({
+			where: { id: values.id, status: "PENDING_MANAGER" },
+			data: { status: nextStatus },
+		});
+		if (count === 0) {
+			throw new AppError("CONFLICT", "Pengajuan ini sudah diproses", 409);
+		}
+
+		await tx.leaveApproval.create({
+			data: {
+				leave_request_id: values.id,
+				approver_id: user.employee_id,
+				level: "MANAGER",
+				decision: values.decision,
+				note: values.note || null,
+			},
+		});
+	});
+
+	return { id: values.id, status: nextStatus };
+};

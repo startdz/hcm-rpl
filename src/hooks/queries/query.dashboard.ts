@@ -2,14 +2,20 @@ import { queryOptions } from "@tanstack/react-query";
 import {
 	getAdminDashboardFn,
 	getHrDashboardFn,
+	getManagerDashboardFn,
 } from "#/functions/fn.dashboard";
 import type {
 	getAdminDashboardRepoFn,
 	getHrDashboardRepoFn,
+	getManagerDashboardRepoFn,
 } from "#/repositories/repo.dashboard";
 
 export type AdminDashboard = Awaited<
 	ReturnType<typeof getAdminDashboardRepoFn>
+>;
+
+export type ManagerDashboardData = Awaited<
+	ReturnType<typeof getManagerDashboardRepoFn>
 >;
 
 export type HrDashboard = Awaited<ReturnType<typeof getHrDashboardRepoFn>>;
@@ -32,4 +38,10 @@ export const hrDashboardQueryOptions = () =>
 		queryKey: dashboardKeys.hr(),
 		queryFn: () => getHrDashboardFn(),
 		staleTime: 30_000,
+	});
+
+export const managerDashboardQueryOptions = () =>
+	queryOptions({
+		queryKey: [...dashboardKeys.all, "manager"] as const,
+		queryFn: () => getManagerDashboardFn(),
 	});

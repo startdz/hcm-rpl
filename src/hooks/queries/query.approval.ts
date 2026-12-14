@@ -2,10 +2,12 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import {
 	getApprovalHistoryFn,
 	getPendingApprovalsFn,
+	listManagerQueueFn,
 } from "#/functions/fn.approval";
 import type {
 	getApprovalHistoryRepoFn,
 	getPendingApprovalsRepoFn,
+	listManagerQueueRepoFn,
 } from "#/repositories/repo.approval";
 import type { ApprovalFilter } from "#/schemas/schema.approval";
 
@@ -15,6 +17,10 @@ export type PendingApproval = Awaited<
 
 export type ApprovalHistoryItem = Awaited<
 	ReturnType<typeof getApprovalHistoryRepoFn>
+>[number];
+
+export type ManagerQueueItem = Awaited<
+	ReturnType<typeof listManagerQueueRepoFn>
 >[number];
 
 export const approvalKeys = {
@@ -35,4 +41,10 @@ export const approvalHistoryQueryOptions = (filter: ApprovalFilter) =>
 		queryKey: approvalKeys.history(filter),
 		queryFn: () => getApprovalHistoryFn({ data: filter }),
 		placeholderData: keepPreviousData,
+	});
+
+export const managerQueueQueryOptions = () =>
+	queryOptions({
+		queryKey: [...approvalKeys.all, "manager-queue"] as const,
+		queryFn: () => listManagerQueueFn(),
 	});

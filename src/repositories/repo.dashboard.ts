@@ -1,9 +1,21 @@
 import { prisma } from "#/db";
-import type { Role } from "#/generated/prisma/client";
+import type { Prisma, Role } from "#/generated/prisma/client";
+import type { AuthUser } from "#/lib/auth.server";
 import { startOfMonthJakarta, todayInJakarta } from "#/lib/date";
+
+const UPCOMING_DAYS = 14;
 
 const fullName = (e: { first_name: string; last_name: string | null }) =>
 	[e.first_name, e.last_name].filter(Boolean).join(" ");
+
+// "Hari ini" menurut WIB, dalam bentuk tanggal-saja (UTC 00:00)
+// supaya cocok dengan kolom @db.Date
+const todayJakarta = () => {
+	const ymd = new Intl.DateTimeFormat("en-CA", {
+		timeZone: "Asia/Jakarta",
+	}).format(new Date());
+	return new Date(`${ymd}T00:00:00.000Z`);
+};
 
 export const getAdminDashboardRepoFn = async () => {
 	const now = new Date();
@@ -423,5 +435,115 @@ export const getHrDashboardRepoFn = async () => {
 			rejected: rejectedYear,
 			approved_days: approvedYear._sum.total_days ?? 0,
 		},
+	};
+};
+
+export const getManagerDashboardRepoFn = async (user: AuthUser) => {
+	const today = todayJakarta();
+	const horizon = new Date(today.getTime() + UPCOMING_DAYS * DAY_MS);
+	const year = today.getUTCFullYear();
+	const inDepartment = { department_id: user.department_id };
+
+	const pendingWhere: Prisma.LeaveRequestWhereInput = {
+		status: "PENDING_MANAGER",
+		employee_id: { not: user.employee_id }, // pengajuan sendiri tidak masuk antrean
+		employee: inDepartment,
+	};
+
+	const [
+		department,
+		employeeCount,
+		pendingTotal,
+		pendingItems,
+		awaitingHr,
+		leaveRows,
+		balances,
+	] = await Promise.all([
+		prisma.department.findUnique({
+			where: { id: user.department_id },
+			select: { name: true },
+		}),
+		prisma.employee.count({ where: { ...inDepartment, is_active: true } }),
+		prisma.leaveRequest.count({ where: pendingWhere }),
+		prisma.leaveRequest.findMany({
+			where: pendingWhere,
+			orderBy: { created_at: "asc" }, // paling lama menunggu di atas
+			take: 5,
+			select: {
+				id: true,
+				start_date: true,
+				end_date: true,
+				total_days: true,
+				created_at: true,
+				leave_type: { select: { name: true } },
+				employee: { select: { first_name: true, last_name: true } },
+			},
+		}),
+		prisma.leaveRequest.count({
+			where: { status: "PENDING_HR", employee: inDepartment },
+		}),
+		// cuti disetujui yang sedang berlangsung atau mulai dalam 14 hari
+		prisma.leaveRequest.findMany({
+			where: {
+				status: "APPROVED",
+				employee: inDepartment,
+				end_date: { gte: today },
+				start_date: { lte: horizon },
+			},
+			orderBy: [{ start_date: "asc" }, { employee: { first_name: "asc" } }],
+			select: {
+				id: true,
+				start_date: true,
+				end_date: true,
+				total_days: true,
+				leave_type: { select: { name: true } },
+				employee: { select: { first_name: true, last_name: true } },
+			},
+		}),
+		prisma.leaveBalance.findMany({
+			where: { employee_id: user.employee_id, year },
+			orderBy: { leave_type: { name: "asc" } },
+			select: {
+				quota: true,
+				used_days: true,
+				leave_type: { select: { name: true } },
+			},
+		}),
+	]);
+
+	const leaves = leaveRows.map((r) => ({
+		id: r.id,
+		employee_name: fullName(r.employee),
+		leave_type: r.leave_type.name,
+		start_date: r.start_date,
+		end_date: r.end_date,
+		total_days: r.total_days,
+	}));
+
+	return {
+		today,
+		department: department?.name ?? null,
+		employee_count: employeeCount,
+		pending_review: {
+			total: pendingTotal,
+			items: pendingItems.map((r) => ({
+				id: r.id,
+				employee_name: fullName(r.employee),
+				leave_type: r.leave_type.name,
+				start_date: r.start_date,
+				end_date: r.end_date,
+				total_days: r.total_days,
+				created_at: r.created_at,
+			})),
+		},
+		awaiting_hr: awaitingHr,
+		on_leave_now: leaves.filter((l) => l.start_date <= today),
+		upcoming: leaves.filter((l) => l.start_date > today),
+		my_balances: balances.map((b) => ({
+			leave_type: b.leave_type.name,
+			quota: b.quota,
+			used: b.used_days,
+			remaining: b.quota - b.used_days,
+		})),
 	};
 };

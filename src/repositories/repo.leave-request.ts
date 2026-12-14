@@ -68,6 +68,7 @@ export const listLeaveRequestsRepoFn = async (
 			select: {
 				id: true,
 				start_date: true,
+				employee_id: true,
 				end_date: true,
 				total_days: true,
 				status: true,
@@ -90,6 +91,18 @@ export const listLeaveRequestsRepoFn = async (
 		}),
 	]);
 
+	if (
+		user.role === "MANAGER" &&
+		filter.department_id &&
+		filter.department_id !== user.department_id
+	) {
+		throw new AppError(
+			"FORBIDDEN",
+			"Anda tidak boleh mengakses data department lain",
+			403,
+		);
+	}
+
 	const status_counts = Object.fromEntries(
 		LEAVE_STATUSES.map((s) => [s, 0]),
 	) as Record<LeaveStatus, number>;
@@ -98,6 +111,7 @@ export const listLeaveRequestsRepoFn = async (
 	return {
 		rows: rows.map((r) => ({
 			id: r.id,
+			is_mine: r.employee_id === user.employee_id,
 			start_date: r.start_date,
 			end_date: r.end_date,
 			total_days: r.total_days,

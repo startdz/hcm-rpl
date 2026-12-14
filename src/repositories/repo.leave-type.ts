@@ -31,6 +31,13 @@ const assertNameAvailable = async (name: string, exceptId?: string) => {
 	}
 };
 
+// untuk dropdown/filter; semua jenis cuti termasuk yang nonaktif (riwayat tetap terbaca)
+export const getLeaveTypeOptionsRepoFn = () =>
+	prisma.leaveType.findMany({
+		orderBy: { name: "asc" },
+		select: { id: true, name: true, is_active: true },
+	});
+
 export const getLeaveTypesRepoFn = () =>
 	prisma.leaveType.findMany({
 		orderBy: { name: "asc" },

@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "#/db";
 import type { Prisma } from "#/generated/prisma/client";
+import { resolveDepartmentId } from "#/lib/access-scope.server";
 import { AppError } from "#/lib/app-error";
 import type { AuthUser } from "#/lib/auth.server";
 import type {
@@ -32,6 +33,9 @@ const employeeSelect = {
 
 // @db.Date disimpan sebagai tanggal saja; pakai UTC supaya tidak bergeser oleh zona waktu server
 const toDateOnly = (value: string) => new Date(`${value}T00:00:00.000Z`);
+
+const fullName = (e: { first_name: string; last_name: string | null }) =>
+	[e.first_name, e.last_name].filter(Boolean).join(" ");
 
 const assertDepartmentExists = async (id: string) => {
 	const dept = await prisma.department.findUnique({
@@ -65,6 +69,40 @@ const assertAccountAvailable = async (
 			409,
 		);
 	}
+};
+
+// Daftar karyawan sesuai scope role (versi ringkas, tanpa alamat & tanggal lahir)
+export const getEmployeesRepoFn = async (
+	user: AuthUser,
+	requestedDepartmentId?: string,
+) => {
+	const departmentId = resolveDepartmentId(user, requestedDepartmentId);
+
+	const rows = await prisma.employee.findMany({
+		where: departmentId ? { department_id: departmentId } : {},
+		orderBy: [{ is_active: "desc" }, { first_name: "asc" }],
+		select: {
+			id: true,
+			first_name: true,
+			last_name: true,
+			phone: true,
+			is_active: true,
+			department: { select: { name: true } },
+			user: { select: { email: true, username: true, role: true } },
+		},
+	});
+
+	return rows.map((r) => ({
+		id: r.id,
+		name: fullName(r),
+		phone: r.phone,
+		is_active: r.is_active,
+		department: r.department.name,
+		email: r.user?.email ?? null,
+		username: r.user?.username ?? null,
+		role: r.user?.role ?? null,
+		is_me: r.id === user.employee_id,
+	}));
 };
 
 // Aturan: department yang masih punya karyawan aktif harus punya >= 1 manager aktif.

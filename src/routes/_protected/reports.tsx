@@ -20,7 +20,9 @@ export const Route = createFileRoute("/_protected/reports")({
 	validateSearch: (search): ReportFilter =>
 		ReportFilterSchema.catch({}).parse(search),
 	beforeLoad: ({ context }) => {
-		if (context.user.role !== "ADMIN") throw redirect({ to: "/dashboard" });
+		if (!["ADMIN", "MANAGER"].includes(context.user.role)) {
+			throw redirect({ to: "/dashboard" });
+		}
 	},
 	component: ReportsPage,
 });
@@ -35,13 +37,18 @@ const slug = (s: string) =>
 		.replace(/^-|-$/g, "");
 
 function ReportsPage() {
+	const { user } = Route.useRouteContext();
+	const isManager = user.role === "MANAGER";
 	const search = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
 
 	const { data, isPending, isError, error, isPlaceholderData } = useQuery(
 		leaveReportQueryOptions(search),
 	);
-	const departments = useQuery(departmentsQueryOptions());
+	const departments = useQuery({
+		...departmentsQueryOptions(),
+		enabled: !isManager,
+	});
 
 	const currentYear = new Date().getFullYear();
 	const setFilter = (patch: Partial<ReportFilter>) =>
@@ -69,9 +76,9 @@ function ReportsPage() {
 			}),
 		]);
 
-		const deptName = departments.data?.find(
-			(d) => d.id === search.department_id,
-		)?.name;
+		// satu department di hasil = laporan untuk department itu
+		const deptName =
+			data.departments.length === 1 ? data.departments[0].name : undefined;
 
 		downloadCsv(
 			`rekap-cuti-${data.year}${deptName ? `-${slug(deptName)}` : ""}.csv`,
@@ -85,7 +92,9 @@ function ReportsPage() {
 				<div>
 					<h1 className="font-semibold text-xl">Laporan Cuti</h1>
 					<p className="text-muted-foreground text-sm">
-						Rekap pemakaian dan sisa cuti karyawan.
+						{isManager && data?.departments[0]
+							? `Rekap pemakaian dan sisa cuti karyawan department ${data.departments[0].name}.`
+							: "Rekap pemakaian dan sisa cuti karyawan."}
 					</p>
 				</div>
 
@@ -102,21 +111,23 @@ function ReportsPage() {
 							</option>
 						))}
 					</select>
-					<select
-						aria-label="Department"
-						className={selectClass}
-						value={search.department_id ?? ""}
-						onChange={(e) =>
-							setFilter({ department_id: e.target.value || undefined })
-						}
-					>
-						<option value="">Semua department</option>
-						{departments.data?.map((d) => (
-							<option key={d.id} value={d.id}>
-								{d.name}
-							</option>
-						))}
-					</select>
+					{!isManager && (
+						<select
+							aria-label="Department"
+							className={selectClass}
+							value={search.department_id ?? ""}
+							onChange={(e) =>
+								setFilter({ department_id: e.target.value || undefined })
+							}
+						>
+							<option value="">Semua department</option>
+							{departments.data?.map((d) => (
+								<option key={d.id} value={d.id}>
+									{d.name}
+								</option>
+							))}
+						</select>
+					)}
 				</div>
 			</div>
 
@@ -218,33 +229,35 @@ function ReportsPage() {
 					</section>
 
 					{/* Rekap per department */}
-					<section className="flex flex-col gap-2">
-						<h2 className="font-medium">Rekap per department</h2>
-						<div className="overflow-x-auto rounded-lg border">
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>Department</TableHead>
-										<TableHead>Karyawan aktif</TableHead>
-										<TableHead>Pengajuan</TableHead>
-										<TableHead>Hari terpakai</TableHead>
-										<TableHead>Ditolak</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{data.departments.map((d) => (
-										<TableRow key={d.id}>
-											<TableCell className="font-medium">{d.name}</TableCell>
-											<TableCell>{d.employee_count}</TableCell>
-											<TableCell>{d.request_count}</TableCell>
-											<TableCell>{d.approved_days}</TableCell>
-											<TableCell>{d.rejected_count}</TableCell>
+					{!isManager && (
+						<section className="flex flex-col gap-2">
+							<h2 className="font-medium">Rekap per department</h2>
+							<div className="overflow-x-auto rounded-lg border">
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Department</TableHead>
+											<TableHead>Karyawan aktif</TableHead>
+											<TableHead>Pengajuan</TableHead>
+											<TableHead>Hari terpakai</TableHead>
+											<TableHead>Ditolak</TableHead>
 										</TableRow>
-									))}
-								</TableBody>
-							</Table>
-						</div>
-					</section>
+									</TableHeader>
+									<TableBody>
+										{data.departments.map((d) => (
+											<TableRow key={d.id}>
+												<TableCell className="font-medium">{d.name}</TableCell>
+												<TableCell>{d.employee_count}</TableCell>
+												<TableCell>{d.request_count}</TableCell>
+												<TableCell>{d.approved_days}</TableCell>
+												<TableCell>{d.rejected_count}</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+							</div>
+						</section>
+					)}
 
 					<p className="text-muted-foreground text-xs">
 						Hari terpakai hanya menghitung cuti berstatus Disetujui. Cuti yang
