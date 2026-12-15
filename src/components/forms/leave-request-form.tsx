@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { CalendarDays, CheckCircle2, Clock3, Info, Wallet } from "lucide-react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -28,7 +29,7 @@ type Props = {
 };
 
 const selectClass =
-	"h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
+	"h-10 w-full rounded-lg border border-input bg-background px-3 text-sm shadow-xs outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function LeaveRequestForm({
 	isManager,
@@ -41,80 +42,127 @@ export function LeaveRequestForm({
 
 	const balances = useQuery(myBalancesQueryOptions());
 	const options = balances.data?.balances.filter((b) => b.is_active) ?? [];
-	const todayYmd = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, waktu lokal
+	const todayYmd = new Date().toLocaleDateString("en-CA");
 
 	return (
 		<>
-			<form onSubmit={onSubmit} className="grid gap-4">
-				<p className="rounded-lg bg-muted p-3 text-sm">
-					{isManager
-						? "Pengajuan Anda langsung diteruskan ke HR untuk disetujui atau ditolak."
-						: "Pengajuan akan ditinjau oleh manager department Anda, lalu diputuskan oleh HR."}
-				</p>
+			<form onSubmit={onSubmit} className="grid gap-6">
+				{/* Informasi alur persetujuan */}
+				<div className="flex gap-3 rounded-xl border bg-muted/40 p-4">
+					<div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-background shadow-xs">
+						<Info className="size-4 text-primary" />
+					</div>
+					<div className="min-w-0">
+						<p className="text-sm font-semibold">Informasi pengajuan</p>
+						<p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+							{isManager
+								? "Pengajuan Anda akan langsung diteruskan ke HR untuk disetujui atau ditolak."
+								: "Pengajuan akan ditinjau oleh manager department Anda, lalu diputuskan oleh HR."}
+						</p>
+					</div>
+				</div>
 
-				<form.Field name="leave_type_id">
-					{(f) => (
-						<div className="grid gap-2">
-							<Label htmlFor={f.name}>Jenis cuti</Label>
-							<select
-								id={f.name}
-								className={selectClass}
-								value={f.state.value}
-								disabled={balances.isPending}
-								onChange={(e) => f.handleChange(e.target.value)}
-							>
-								<option value="">
-									{balances.isPending ? "Memuat..." : "Pilih jenis cuti"}
-								</option>
-								{options.map((b) => (
-									<option key={b.leave_type_id} value={b.leave_type_id}>
-										{b.leave_type} (tersedia {b.available} hari)
-									</option>
-								))}
-							</select>
-							<FieldError errors={f.state.meta.errors} />
-						</div>
-					)}
-				</form.Field>
+				{/* Jenis cuti */}
+				<div className="grid gap-2">
+					<div className="flex items-center justify-between gap-3">
+						<Label htmlFor="leave_type_id" className="text-sm font-semibold">
+							Jenis cuti
+						</Label>
+						<span className="text-xs text-muted-foreground">Wajib diisi</span>
+					</div>
 
-				<div className="grid gap-4 sm:grid-cols-2">
-					<form.Field name="start_date">
+					<form.Field name="leave_type_id">
 						{(f) => (
 							<div className="grid gap-2">
-								<Label htmlFor={f.name}>Tanggal mulai</Label>
-								<Input
+								<select
 									id={f.name}
-									type="date"
-									min={todayYmd}
+									className={selectClass}
 									value={f.state.value}
-									onBlur={f.handleBlur}
+									disabled={balances.isPending}
 									onChange={(e) => f.handleChange(e.target.value)}
-								/>
+								>
+									<option value="">
+										{balances.isPending
+											? "Memuat jenis cuti..."
+											: "Pilih jenis cuti"}
+									</option>
+									{options.map((b) => (
+										<option key={b.leave_type_id} value={b.leave_type_id}>
+											{b.leave_type} (tersedia {b.available} hari)
+										</option>
+									))}
+								</select>
 								<FieldError errors={f.state.meta.errors} />
 							</div>
 						)}
 					</form.Field>
 
-					<form.Subscribe selector={(s) => s.values.start_date}>
-						{(start) => (
-							<form.Field name="end_date">
-								{(f) => (
-									<div className="grid gap-2">
-										<Label htmlFor={f.name}>Tanggal selesai</Label>
-										<Input
-											id={f.name}
-											type="date"
-											min={start || todayYmd}
-											value={f.state.value}
-											onBlur={f.handleBlur}
-											onChange={(e) => f.handleChange(e.target.value)}
-										/>
-										<FieldError errors={f.state.meta.errors} />
-									</div>
-								)}
-							</form.Field>
-						)}
-					</form.Subscribe>
+					<p className="text-xs text-muted-foreground">
+						Pilih jenis cuti berdasarkan kebutuhan pengajuan kamu.
+					</p>
+				</div>
+
+				<div className="h-px bg-border" />
+
+				{/* Periode cuti */}
+				<div className="grid gap-4">
+					<div className="flex items-start gap-3">
+						<div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+							<CalendarDays className="size-4" />
+						</div>
+						<div>
+							<h3 className="text-sm font-semibold">Periode cuti</h3>
+							<p className="mt-0.5 text-xs text-muted-foreground">
+								Tentukan tanggal mulai dan tanggal selesai cuti.
+							</p>
+						</div>
+					</div>
+
+					<div className="grid gap-4 sm:grid-cols-2">
+						<form.Field name="start_date">
+							{(f) => (
+								<div className="grid gap-2">
+									<Label htmlFor={f.name} className="text-sm font-medium">
+										Tanggal mulai
+									</Label>
+									<Input
+										id={f.name}
+										type="date"
+										min={todayYmd}
+										className="h-10 rounded-lg"
+										value={f.state.value}
+										onBlur={f.handleBlur}
+										onChange={(e) => f.handleChange(e.target.value)}
+									/>
+									<FieldError errors={f.state.meta.errors} />
+								</div>
+							)}
+						</form.Field>
+
+						<form.Subscribe selector={(s) => s.values.start_date}>
+							{(start) => (
+								<form.Field name="end_date">
+									{(f) => (
+										<div className="grid gap-2">
+											<Label htmlFor={f.name} className="text-sm font-medium">
+												Tanggal selesai
+											</Label>
+											<Input
+												id={f.name}
+												type="date"
+												min={start || todayYmd}
+												className="h-10 rounded-lg"
+												value={f.state.value}
+												onBlur={f.handleBlur}
+												onChange={(e) => f.handleChange(e.target.value)}
+											/>
+											<FieldError errors={f.state.meta.errors} />
+										</div>
+									)}
+								</form.Field>
+							)}
+						</form.Subscribe>
+					</div>
 				</div>
 
 				{/* Pratinjau jumlah hari kerja & jatah */}
@@ -133,43 +181,117 @@ export function LeaveRequestForm({
 							selected && sameYear && days > selected.available;
 
 						return (
-							<p
-								className={`text-sm ${insufficient ? "text-destructive" : "text-muted-foreground"}`}
+							<div
+								className={`flex gap-3 rounded-xl border p-4 ${
+									insufficient
+										? "border-destructive/30 bg-destructive/5"
+										: "border-primary/20 bg-primary/5"
+								}`}
 							>
-								Jumlah hari kerja (Senin–Jumat):{" "}
-								<span className="font-medium">{days}</span>
-								{selected &&
-									sameYear &&
-									` · tersedia ${selected.available} hari`}
-								{insufficient && " — melebihi sisa jatah"}
-							</p>
+								<div
+									className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
+										insufficient
+											? "bg-destructive/10 text-destructive"
+											: "bg-primary/10 text-primary"
+									}`}
+								>
+									{insufficient ? (
+										<Clock3 className="size-4" />
+									) : (
+										<CheckCircle2 className="size-4" />
+									)}
+								</div>
+
+								<div className="min-w-0 flex-1">
+									<p className="text-sm font-semibold">Pratinjau pengajuan</p>
+									<div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+										<span className="text-2xl font-semibold tabular-nums">
+											{days}
+										</span>
+										<span className="text-sm text-muted-foreground">
+											hari kerja
+										</span>
+										{selected && sameYear && (
+											<>
+												<span className="text-muted-foreground">·</span>
+												<span className="text-sm text-muted-foreground">
+													Tersedia {selected.available} hari
+												</span>
+											</>
+										)}
+									</div>
+
+									<p
+										className={`mt-1 text-xs leading-relaxed ${
+											insufficient
+												? "text-destructive"
+												: "text-muted-foreground"
+										}`}
+									>
+										{insufficient
+											? "Jumlah hari pengajuan melebihi sisa jatah cuti yang tersedia."
+											: "Perhitungan berdasarkan hari kerja Senin–Jumat."}
+									</p>
+								</div>
+							</div>
 						);
 					}}
 				</form.Subscribe>
 
-				<form.Field name="reason">
-					{(f) => (
-						<div className="grid gap-2">
-							<Label htmlFor={f.name}>Alasan</Label>
-							<Textarea
-								id={f.name}
-								rows={3}
-								value={f.state.value}
-								onBlur={f.handleBlur}
-								onChange={(e) => f.handleChange(e.target.value)}
-							/>
-							<FieldError errors={f.state.meta.errors} />
-						</div>
-					)}
-				</form.Field>
+				<div className="h-px bg-border" />
 
-				<div className="flex justify-end gap-2">
+				{/* Alasan pengajuan */}
+				<div className="grid gap-3">
+					<div className="flex items-start gap-3">
+						<div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+							<ClipboardListIcon />
+						</div>
+						<div>
+							<h3 className="text-sm font-semibold">Alasan pengajuan</h3>
+							<p className="mt-0.5 text-xs text-muted-foreground">
+								Jelaskan alasan kamu mengajukan cuti.
+							</p>
+						</div>
+					</div>
+
+					<form.Field name="reason">
+						{(f) => (
+							<div className="grid gap-2">
+								<Label htmlFor={f.name} className="text-sm font-medium">
+									Alasan
+								</Label>
+								<Textarea
+									id={f.name}
+									rows={4}
+									placeholder="Tuliskan alasan pengajuan cuti..."
+									className="min-h-28 resize-y rounded-lg"
+									value={f.state.value}
+									onBlur={f.handleBlur}
+									onChange={(e) => f.handleChange(e.target.value)}
+								/>
+								<FieldError errors={f.state.meta.errors} />
+							</div>
+						)}
+					</form.Field>
+				</div>
+
+				{/* Tombol aksi */}
+				<div className="flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
 					{onCancel && (
-						<Button type="button" variant="outline" onClick={onCancel}>
+						<Button
+							type="button"
+							variant="outline"
+							className="h-10 rounded-lg sm:min-w-28"
+							onClick={onCancel}
+						>
 							Batal
 						</Button>
 					)}
-					<Button type="submit" disabled={isPending}>
+					<Button
+						type="submit"
+						className="h-10 rounded-lg sm:min-w-36"
+						disabled={isPending}
+					>
 						{isPending ? "Mengirim..." : isEdit ? "Kirim ulang" : "Ajukan cuti"}
 					</Button>
 				</div>
@@ -193,4 +315,8 @@ export function LeaveRequestForm({
 			</AlertDialog>
 		</>
 	);
+}
+
+function ClipboardListIcon() {
+	return <Wallet className="size-4" />;
 }
