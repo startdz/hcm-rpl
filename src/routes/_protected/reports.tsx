@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_protected/reports")({
 	validateSearch: (search): ReportFilter =>
 		ReportFilterSchema.catch({}).parse(search),
 	beforeLoad: ({ context }) => {
-		if (!["ADMIN", "MANAGER"].includes(context.user.role)) {
+		if (!["ADMIN", "MANAGER", "HR"].includes(context.user.role)) {
 			throw redirect({ to: "/dashboard" });
 		}
 	},

@@ -5,7 +5,7 @@ import { ReportFilterSchema } from "#/schemas/schema.report";
 
 // Sementara ADMIN saja. Membuka ke HR/MANAGER: tambah role di sini
 // (department manager otomatis dikunci di repository).
-const viewers = [requireRole("ADMIN", "MANAGER")] as const;
+const viewers = [requireRole("ADMIN", "MANAGER", "HR")] as const;
 
 export const getLeaveReportFn = createServerFn({ method: "GET" })
 	.middleware(viewers)
