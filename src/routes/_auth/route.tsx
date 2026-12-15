@@ -43,7 +43,7 @@ const AuthLayout = () => {
 			</div>
 			<div className="relative hidden bg-muted lg:block">
 				<img
-					src="/placeholder.svg"
+					src="/Persetujuan Cuti dalam Nuansa Liburan.png"
 					alt="image-alt-placeholder"
 					className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
 				/>
