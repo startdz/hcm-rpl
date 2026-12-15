@@ -56,7 +56,7 @@ export const Route = createFileRoute("/_protected/approvals")({
 });
 
 const selectClass =
-	"h-9 rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
+	"h-10 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm shadow-sm outline-none transition-colors hover:bg-muted/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:w-auto sm:min-w-48";
 
 const errMsg = (e: unknown) =>
 	typeof e === "string" ? e : ((e as { message?: string })?.message ?? "");
@@ -90,72 +90,175 @@ function ApprovalsPage() {
 	if (isManager) return <ManagerApproval />;
 
 	return (
-		<div className="flex flex-col gap-6 p-4">
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h1 className="font-semibold text-xl">Persetujuan Cuti</h1>
-					<p className="text-muted-foreground text-sm">
-						Keputusan final pengajuan cuti yang sudah disetujui manager.
+		<div className="mx-auto flex w-full max-w-[1600px] flex-col gap-7 p-4 sm:p-6 lg:p-8">
+			{/* Page header */}
+			<header className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+				<div className="space-y-1.5">
+					<div className="flex items-center gap-2">
+						<span className="size-2 rounded-full bg-primary" />
+						<p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+							Human Resources
+						</p>
+					</div>
+
+					<h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
+						Persetujuan Cuti
+					</h1>
+
+					<p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+						Kelola keputusan akhir pengajuan cuti yang telah disetujui oleh
+						manager.
 					</p>
 				</div>
 
-				<div className="flex flex-wrap items-center gap-2">
-					<Button
-						size="sm"
-						variant={tab === "pending" ? "default" : "outline"}
-						onClick={() => setSearch({ tab: "pending" })}
-					>
-						Menunggu keputusan
-						{pending.data ? ` (${pending.data.length})` : ""}
-					</Button>
-					<Button
-						size="sm"
-						variant={tab === "history" ? "default" : "outline"}
-						onClick={() => setSearch({ tab: "history" })}
-					>
-						Riwayat
-					</Button>
-					<select
-						aria-label="Department"
-						className={selectClass}
-						value={search.department_id ?? ""}
-						onChange={(e) =>
-							setSearch({ department_id: e.target.value || undefined })
-						}
-					>
-						<option value="">Semua department</option>
-						{departments.data?.map((d) => (
-							<option key={d.id} value={d.id}>
-								{d.name}
-							</option>
-						))}
-					</select>
+				<div className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm">
+					<div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+						<svg
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							strokeWidth="1.8"
+							strokeLinecap="round"
+							strokeLinejoin="round"
+							className="size-5"
+							aria-hidden="true"
+						>
+							<rect x="3" y="5" width="18" height="16" rx="2" />
+							<path d="M16 3v4M8 3v4M3 10h18" />
+						</svg>
+					</div>
+					<div>
+						<p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+							Modul
+						</p>
+						<p className="text-sm font-semibold">Approval Management</p>
+					</div>
 				</div>
-			</div>
+			</header>
 
-			{active.isPending && (
-				<p className="text-muted-foreground text-sm">Memuat...</p>
-			)}
-			{active.isError && (
-				<p className="text-destructive text-sm">{active.error.message}</p>
-			)}
+			{/* Filters and navigation */}
+			<section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+				<div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+					<div>
+						<h2 className="font-heading text-sm font-semibold">
+							Daftar persetujuan
+						</h2>
+						<p className="mt-1 text-xs text-muted-foreground">
+							Pilih antrean atau lihat keputusan yang telah dibuat.
+						</p>
+					</div>
 
-			{tab === "pending" && pending.data && (
-				<div className={pending.isPlaceholderData ? "opacity-60" : ""}>
-					<PendingTable rows={pending.data} onReview={setSelectedId} />
+					<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+						<div className="grid grid-cols-2 rounded-xl bg-muted/70 p-1">
+							<Button
+								size="sm"
+								variant={tab === "pending" ? "default" : "ghost"}
+								className="h-9 rounded-lg px-3 shadow-none"
+								onClick={() => setSearch({ tab: "pending" })}
+							>
+								Menunggu
+								{pending.data ? (
+									<span className="ml-1 rounded-md bg-primary-foreground/15 px-1.5 py-0.5 text-[10px] tabular-nums">
+										{pending.data.length}
+									</span>
+								) : null}
+							</Button>
+
+							<Button
+								size="sm"
+								variant={tab === "history" ? "default" : "ghost"}
+								className="h-9 rounded-lg px-3 shadow-none"
+								onClick={() => setSearch({ tab: "history" })}
+							>
+								Riwayat
+							</Button>
+						</div>
+
+						<select
+							aria-label="Department"
+							className={selectClass}
+							value={search.department_id ?? ""}
+							onChange={(e) =>
+								setSearch({ department_id: e.target.value || undefined })
+							}
+						>
+							<option value="">Semua department</option>
+							{departments.data?.map((d) => (
+								<option key={d.id} value={d.id}>
+									{d.name}
+								</option>
+							))}
+						</select>
+					</div>
 				</div>
-			)}
-			{tab === "history" && history.data && (
-				<div className={history.isPlaceholderData ? "opacity-60" : ""}>
-					<HistoryTable rows={history.data} />
-				</div>
-			)}
+			</section>
 
+			{/* Content */}
+			<section className="min-w-0 space-y-4">
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<div>
+						<h2 className="font-heading text-base font-semibold">
+							{tab === "pending" ? "Antrean keputusan" : "Riwayat keputusan HR"}
+						</h2>
+						<p className="mt-1 text-xs text-muted-foreground">
+							{tab === "pending"
+								? "Pengajuan yang membutuhkan tindakan dari HR."
+								: "Rekam jejak keputusan persetujuan pengajuan cuti."}
+						</p>
+					</div>
+
+					{active.data && (
+						<span className="rounded-full border bg-muted/40 px-3 py-1.5 text-xs font-medium tabular-nums text-muted-foreground">
+							{active.data.length} data
+						</span>
+					)}
+				</div>
+
+				{active.isPending && (
+					<div className="flex min-h-48 items-center justify-center rounded-2xl border bg-card">
+						<div className="flex items-center gap-3 text-sm text-muted-foreground">
+							<div className="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+							Memuat data...
+						</div>
+					</div>
+				)}
+
+				{active.isError && (
+					<div className="rounded-2xl border border-destructive/20 bg-destructive/5 p-5">
+						<p className="font-medium text-destructive">Gagal memuat data</p>
+						<p className="mt-1 text-sm text-muted-foreground">
+							{active.error.message}
+						</p>
+					</div>
+				)}
+
+				{tab === "pending" && pending.data && (
+					<div
+						className={`transition-opacity duration-200 ${
+							pending.isPlaceholderData ? "opacity-60" : ""
+						}`}
+					>
+						<PendingTable rows={pending.data} onReview={setSelectedId} />
+					</div>
+				)}
+
+				{tab === "history" && history.data && (
+					<div
+						className={`transition-opacity duration-200 ${
+							history.isPlaceholderData ? "opacity-60" : ""
+						}`}
+					>
+						<HistoryTable rows={history.data} />
+					</div>
+				)}
+			</section>
+
+			{/* Review dialog */}
 			<Dialog
 				open={!!selected}
 				onOpenChange={(open) => !open && setSelectedId(null)}
 			>
-				<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+				<DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl p-5 sm:max-w-2xl sm:p-6">
 					{selected && (
 						<ReviewPanel
 							key={selected.id}
@@ -179,79 +282,130 @@ function PendingTable({
 	onReview: (id: string) => void;
 }) {
 	return (
-		<div className="overflow-x-auto rounded-lg border">
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead>Karyawan</TableHead>
-						<TableHead>Jenis cuti</TableHead>
-						<TableHead>Tanggal</TableHead>
-						<TableHead>Hari</TableHead>
-						<TableHead>Sisa saldo</TableHead>
-						<TableHead>Bentrok</TableHead>
-						<TableHead>Menunggu</TableHead>
-						<TableHead />
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{rows.length === 0 && (
-						<TableRow>
-							<TableCell
-								colSpan={8}
-								className="text-center text-muted-foreground"
-							>
-								Tidak ada pengajuan yang menunggu keputusan.
-							</TableCell>
+		<div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+			<div className="overflow-x-auto">
+				<Table>
+					<TableHeader>
+						<TableRow className="bg-muted/40 hover:bg-muted/40">
+							<TableHead className="h-12 pl-5">Karyawan</TableHead>
+							<TableHead>Jenis cuti</TableHead>
+							<TableHead>Tanggal</TableHead>
+							<TableHead>Hari</TableHead>
+							<TableHead>Sisa saldo</TableHead>
+							<TableHead>Bentrok</TableHead>
+							<TableHead>Menunggu</TableHead>
+							<TableHead className="pr-5 text-right">Aksi</TableHead>
 						</TableRow>
-					)}
-					{rows.map((r) => (
-						<TableRow key={r.id}>
-							<TableCell>
-								<p className="font-medium">{r.name}</p>
-								<p className="text-muted-foreground text-xs">{r.department}</p>
-							</TableCell>
-							<TableCell>{r.leave_type}</TableCell>
-							<TableCell className="whitespace-nowrap">
-								{formatDate(r.start_date)} – {formatDate(r.end_date)}
-							</TableCell>
-							<TableCell>{r.total_days}</TableCell>
-							<TableCell className="whitespace-nowrap">
-								<BalanceText
-									remaining={r.remaining}
-									after={r.remaining_after}
-								/>
-							</TableCell>
-							<TableCell className="whitespace-nowrap">
-								{r.overlaps.length > 0 ? (
-									<span className="text-amber-700 dark:text-amber-400">
-										{r.overlaps.length} orang
+					</TableHeader>
+
+					<TableBody>
+						{rows.length === 0 && (
+							<TableRow>
+								<TableCell colSpan={8} className="h-48 text-center">
+									<div className="flex flex-col items-center gap-2">
+										<div className="flex size-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+											<svg
+												viewBox="0 0 24 24"
+												fill="none"
+												stroke="currentColor"
+												strokeWidth="1.8"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+												className="size-6"
+												aria-hidden="true"
+											>
+												<path d="m5 12 4 4L19 6" />
+												<circle cx="12" cy="12" r="10" />
+											</svg>
+										</div>
+										<p className="font-semibold">Antrean sudah kosong</p>
+										<p className="text-xs text-muted-foreground">
+											Tidak ada pengajuan yang menunggu keputusan.
+										</p>
+									</div>
+								</TableCell>
+							</TableRow>
+						)}
+
+						{rows.map((r) => (
+							<TableRow key={r.id} className="transition-colors">
+								<TableCell className="py-4 pl-5">
+									<p className="whitespace-nowrap font-semibold text-foreground">
+										{r.name}
+									</p>
+									<p className="mt-0.5 text-xs text-muted-foreground">
+										{r.department}
+									</p>
+								</TableCell>
+
+								<TableCell className="whitespace-nowrap text-sm">
+									{r.leave_type}
+								</TableCell>
+
+								<TableCell className="whitespace-nowrap text-xs tabular-nums">
+									{formatDate(r.start_date)} – {formatDate(r.end_date)}
+								</TableCell>
+
+								<TableCell>
+									<span className="inline-flex size-8 items-center justify-center rounded-lg bg-muted text-sm font-semibold tabular-nums">
+										{r.total_days}
 									</span>
-								) : (
-									<span className="text-muted-foreground">–</span>
-								)}
-							</TableCell>
-							<TableCell className="whitespace-nowrap">
-								{r.waiting_days === 0 ? "Hari ini" : `${r.waiting_days} hari`}
-							</TableCell>
-							<TableCell className="text-right">
-								<Button
-									size="sm"
-									variant="outline"
-									disabled={r.is_own}
-									title={
-										r.is_own
-											? "Anda tidak dapat memutuskan pengajuan sendiri"
-											: undefined
-									}
-									onClick={() => onReview(r.id)}
-								>
-									Tinjau
-								</Button>
-							</TableCell>
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
+								</TableCell>
+
+								<TableCell className="whitespace-nowrap text-xs">
+									<BalanceText
+										remaining={r.remaining}
+										after={r.remaining_after}
+									/>
+								</TableCell>
+
+								<TableCell className="whitespace-nowrap">
+									{r.overlaps.length > 0 ? (
+										<span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+											<span className="size-1.5 rounded-full bg-amber-500" />
+											{r.overlaps.length} orang
+										</span>
+									) : (
+										<span className="text-muted-foreground">–</span>
+									)}
+								</TableCell>
+
+								<TableCell className="whitespace-nowrap text-xs">
+									<span className="font-medium">
+										{r.waiting_days === 0
+											? "Hari ini"
+											: `${r.waiting_days} hari`}
+									</span>
+								</TableCell>
+
+								<TableCell className="pr-5 text-right">
+									<Button
+										size="sm"
+										variant="outline"
+										className="h-8 rounded-lg px-3"
+										disabled={r.is_own}
+										title={
+											r.is_own
+												? "Anda tidak dapat memutuskan pengajuan sendiri"
+												: undefined
+										}
+										onClick={() => onReview(r.id)}
+									>
+										Tinjau
+									</Button>
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</div>
+
+			<div className="border-t bg-muted/20 px-5 py-3">
+				<p className="text-[11px] text-muted-foreground">
+					Gunakan tombol Tinjau untuk melihat detail pengajuan dan menentukan
+					keputusan akhir.
+				</p>
+			</div>
 		</div>
 	);
 }
@@ -266,6 +420,7 @@ function BalanceText({
 	if (remaining === null || after === null) {
 		return <span className="text-muted-foreground">Belum ada saldo</span>;
 	}
+
 	return (
 		<span className={after < 0 ? "font-medium text-destructive" : ""}>
 			{remaining} → {after}
@@ -277,71 +432,108 @@ function BalanceText({
 
 function HistoryTable({ rows }: { rows: ApprovalHistoryItem[] }) {
 	return (
-		<div className="overflow-x-auto rounded-lg border">
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead>Diputuskan</TableHead>
-						<TableHead>Karyawan</TableHead>
-						<TableHead>Jenis cuti</TableHead>
-						<TableHead>Tanggal</TableHead>
-						<TableHead>Hari</TableHead>
-						<TableHead>Keputusan</TableHead>
-						<TableHead>Status saat ini</TableHead>
-						<TableHead>Catatan</TableHead>
-					</TableRow>
-				</TableHeader>
-				<TableBody>
-					{rows.length === 0 && (
-						<TableRow>
-							<TableCell
-								colSpan={8}
-								className="text-center text-muted-foreground"
-							>
-								Belum ada keputusan HR.
-							</TableCell>
+		<div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+			<div className="overflow-x-auto">
+				<Table>
+					<TableHeader>
+						<TableRow className="bg-muted/40 hover:bg-muted/40">
+							<TableHead className="h-12 pl-5">Diputuskan</TableHead>
+							<TableHead>Karyawan</TableHead>
+							<TableHead>Jenis cuti</TableHead>
+							<TableHead>Tanggal</TableHead>
+							<TableHead>Hari</TableHead>
+							<TableHead>Keputusan</TableHead>
+							<TableHead>Status saat ini</TableHead>
+							<TableHead className="pr-5">Catatan</TableHead>
 						</TableRow>
-					)}
-					{rows.map((r) => (
-						<TableRow key={r.id}>
-							<TableCell className="whitespace-nowrap">
-								{formatDateTime(r.decided_at)}
-								<p className="text-muted-foreground text-xs">
-									{r.approver_name}
-								</p>
-							</TableCell>
-							<TableCell>
-								<p className="font-medium">{r.name}</p>
-								<p className="text-muted-foreground text-xs">{r.department}</p>
-							</TableCell>
-							<TableCell>{r.leave_type}</TableCell>
-							<TableCell className="whitespace-nowrap">
-								{formatDate(r.start_date)} – {formatDate(r.end_date)}
-							</TableCell>
-							<TableCell>{r.total_days}</TableCell>
-							<TableCell>
-								<Pill className={decisionClass[r.decision]}>
-									{decisionLabel[r.decision]}
-								</Pill>
-							</TableCell>
-							<TableCell>
-								<Pill className={statusClass[r.request_status]}>
-									{statusLabel[r.request_status]}
-								</Pill>
-							</TableCell>
-							<TableCell className="max-w-56">
-								{r.note ? (
-									<p className="truncate" title={r.note}>
-										{r.note}
+					</TableHeader>
+
+					<TableBody>
+						{rows.length === 0 && (
+							<TableRow>
+								<TableCell colSpan={8} className="h-40 text-center">
+									<div className="flex flex-col items-center gap-2">
+										<div className="flex size-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+											<svg
+												viewBox="0 0 24 24"
+												fill="none"
+												stroke="currentColor"
+												strokeWidth="1.8"
+												strokeLinecap="round"
+												strokeLinejoin="round"
+												className="size-5"
+												aria-hidden="true"
+											>
+												<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+											</svg>
+										</div>
+										<p className="font-medium">Belum ada riwayat</p>
+										<p className="text-xs text-muted-foreground">
+											Belum ada keputusan HR untuk ditampilkan.
+										</p>
+									</div>
+								</TableCell>
+							</TableRow>
+						)}
+
+						{rows.map((r) => (
+							<TableRow key={r.id} className="transition-colors">
+								<TableCell className="whitespace-nowrap py-4 pl-5">
+									<p className="text-xs font-medium tabular-nums">
+										{formatDateTime(r.decided_at)}
 									</p>
-								) : (
-									<span className="text-muted-foreground">–</span>
-								)}
-							</TableCell>
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
+									<p className="mt-1 text-[11px] text-muted-foreground">
+										{r.approver_name}
+									</p>
+								</TableCell>
+
+								<TableCell>
+									<p className="whitespace-nowrap font-semibold">{r.name}</p>
+									<p className="mt-0.5 text-xs text-muted-foreground">
+										{r.department}
+									</p>
+								</TableCell>
+
+								<TableCell className="whitespace-nowrap text-sm">
+									{r.leave_type}
+								</TableCell>
+
+								<TableCell className="whitespace-nowrap text-xs tabular-nums">
+									{formatDate(r.start_date)} – {formatDate(r.end_date)}
+								</TableCell>
+
+								<TableCell>
+									<span className="inline-flex size-8 items-center justify-center rounded-lg bg-muted text-sm font-semibold tabular-nums">
+										{r.total_days}
+									</span>
+								</TableCell>
+
+								<TableCell>
+									<Pill className={decisionClass[r.decision]}>
+										{decisionLabel[r.decision]}
+									</Pill>
+								</TableCell>
+
+								<TableCell>
+									<Pill className={statusClass[r.request_status]}>
+										{statusLabel[r.request_status]}
+									</Pill>
+								</TableCell>
+
+								<TableCell className="max-w-56 pr-5">
+									{r.note ? (
+										<p className="truncate text-xs" title={r.note}>
+											{r.note}
+										</p>
+									) : (
+										<span className="text-muted-foreground">–</span>
+									)}
+								</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</div>
 		</div>
 	);
 }
@@ -355,7 +547,7 @@ function Pill({
 }) {
 	return (
 		<span
-			className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs ${className}`}
+			className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${className}`}
 		>
 			{children}
 		</span>
@@ -402,179 +594,258 @@ function ReviewPanel({
 
 	return (
 		<>
-			<DialogHeader>
-				<DialogTitle>{row.name}</DialogTitle>
+			<DialogHeader className="border-b pb-4">
+				<div className="mb-2 flex items-center gap-2">
+					<span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-primary">
+						Review pengajuan
+					</span>
+				</div>
+				<DialogTitle className="font-heading text-xl font-bold">
+					{row.name}
+				</DialogTitle>
 				<DialogDescription>
 					{row.department} · {row.leave_type}
 				</DialogDescription>
 			</DialogHeader>
 
-			<dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-				<div>
-					<dt className="text-muted-foreground">Tanggal</dt>
-					<dd>
-						{formatDate(row.start_date)} – {formatDate(row.end_date)}
-					</dd>
-				</div>
-				<div>
-					<dt className="text-muted-foreground">Lama</dt>
-					<dd>{row.total_days} hari</dd>
-				</div>
-				<div>
-					<dt className="text-muted-foreground">
-						Sisa saldo (sebelum → sesudah)
-					</dt>
-					<dd>
-						<BalanceText
-							remaining={row.remaining}
-							after={row.remaining_after}
-						/>
-					</dd>
-				</div>
-				<div>
-					<dt className="text-muted-foreground">Menunggu</dt>
-					<dd>
-						{row.waiting_days === 0 ? "Hari ini" : `${row.waiting_days} hari`}
-					</dd>
-				</div>
-				<div className="col-span-2">
-					<dt className="text-muted-foreground">Alasan</dt>
-					<dd className="whitespace-pre-wrap">{row.reason}</dd>
-				</div>
-			</dl>
-
-			{(insufficient || noBalance) && (
-				<p className="rounded-md bg-destructive/10 p-3 text-destructive text-sm">
-					{noBalance
-						? "Saldo cuti untuk jenis dan tahun ini belum tersedia. Persetujuan akan ditolak sistem sampai saldo dibuat."
-						: "Saldo cuti tidak cukup. Persetujuan akan ditolak sistem."}
-				</p>
-			)}
-
-			{row.overlaps.length > 0 && (
-				<div className="flex flex-col gap-1.5">
-					<h3 className="font-medium text-sm">
-						Bentrok dengan cuti lain di department ini
+			<div className="flex flex-col gap-5">
+				{/* Request information */}
+				<section className="space-y-3">
+					<h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+						Informasi pengajuan
 					</h3>
-					<ul className="flex flex-col gap-1 rounded-md border p-3 text-sm">
-						{row.overlaps.map((o) => (
-							<li
-								key={`${o.name}-${o.start_date.toISOString()}`}
-								className="flex justify-between gap-2"
-							>
-								<span>{o.name}</span>
-								<span className="text-muted-foreground">
-									{formatDate(o.start_date)} – {formatDate(o.end_date)}
-								</span>
-							</li>
-						))}
-					</ul>
-				</div>
-			)}
 
-			{row.approvals.length > 0 && (
-				<div className="flex flex-col gap-1.5">
-					<h3 className="font-medium text-sm">Riwayat keputusan</h3>
-					<ul className="flex flex-col gap-2 rounded-md border p-3 text-sm">
-						{row.approvals.map((a) => (
-							<li key={a.id} className="flex flex-col gap-0.5">
-								<div className="flex flex-wrap items-center gap-2">
-									<Pill className={decisionClass[a.decision]}>
-										{levelLabel[a.level]}: {decisionLabel[a.decision]}
-									</Pill>
-									<span className="text-muted-foreground text-xs">
-										{a.approver_name} · {formatDateTime(a.created_at)}
-									</span>
-								</div>
-								{a.note && <p className="whitespace-pre-wrap">{a.note}</p>}
-							</li>
-						))}
-					</ul>
-				</div>
-			)}
-
-			<form
-				className="flex flex-col gap-4"
-				onSubmit={(e) => {
-					e.preventDefault();
-					e.stopPropagation();
-					form.handleSubmit();
-				}}
-			>
-				<form.Field name="decision">
-					{(field) => (
-						<fieldset className="grid gap-2 sm:grid-cols-3">
-							<legend className="sr-only">Keputusan</legend>
-							{options.map((o) => (
-								<label
-									key={o.value}
-									className="flex cursor-pointer flex-col gap-0.5 rounded-md border p-3 text-sm has-checked:border-primary has-checked:bg-accent"
-								>
-									<span className="flex items-center gap-2 font-medium">
-										<input
-											type="radio"
-											name={field.name}
-											value={o.value}
-											checked={field.state.value === o.value}
-											onChange={() => field.handleChange(o.value)}
-										/>
-										{o.label}
-									</span>
-									<span className="text-muted-foreground text-xs">
-										{o.hint}
-									</span>
-								</label>
-							))}
-						</fieldset>
-					)}
-				</form.Field>
-
-				<form.Field name="note">
-					{(field) => (
-						<div className="flex flex-col gap-1.5">
-							<label htmlFor={field.name} className="font-medium text-sm">
-								Catatan{" "}
-								<span className="font-normal text-muted-foreground">
-									(wajib jika menolak atau meminta revisi)
-								</span>
-							</label>
-							<Textarea
-								id={field.name}
-								rows={3}
-								value={field.state.value ?? ""}
-								onBlur={field.handleBlur}
-								onChange={(e) => field.handleChange(e.target.value)}
-							/>
-							{field.state.meta.errors.length > 0 && (
-								<p className="text-destructive text-xs">
-									{field.state.meta.errors.map(errMsg).join(", ")}
-								</p>
-							)}
+					<dl className="grid grid-cols-2 gap-3">
+						<div className="rounded-xl border bg-muted/20 p-3">
+							<dt className="text-xs text-muted-foreground">Tanggal cuti</dt>
+							<dd className="mt-1 text-sm font-semibold">
+								{formatDate(row.start_date)} – {formatDate(row.end_date)}
+							</dd>
 						</div>
-					)}
-				</form.Field>
 
-				{decide.isError && (
-					<p className="text-destructive text-sm">{decide.error.message}</p>
+						<div className="rounded-xl border bg-muted/20 p-3">
+							<dt className="text-xs text-muted-foreground">Durasi</dt>
+							<dd className="mt-1 text-sm font-semibold">
+								{row.total_days} hari
+							</dd>
+						</div>
+
+						<div className="rounded-xl border bg-muted/20 p-3">
+							<dt className="text-xs text-muted-foreground">
+								Sisa saldo (sebelum → sesudah)
+							</dt>
+							<dd className="mt-1 text-sm font-semibold">
+								<BalanceText
+									remaining={row.remaining}
+									after={row.remaining_after}
+								/>
+							</dd>
+						</div>
+
+						<div className="rounded-xl border bg-muted/20 p-3">
+							<dt className="text-xs text-muted-foreground">Menunggu</dt>
+							<dd className="mt-1 text-sm font-semibold">
+								{row.waiting_days === 0
+									? "Hari ini"
+									: `${row.waiting_days} hari`}
+							</dd>
+						</div>
+
+						<div className="col-span-2 rounded-xl border bg-muted/20 p-3">
+							<dt className="text-xs text-muted-foreground">
+								Alasan pengajuan
+							</dt>
+							<dd className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">
+								{row.reason}
+							</dd>
+						</div>
+					</dl>
+				</section>
+
+				{/* Balance warning */}
+				{(insufficient || noBalance) && (
+					<div className="flex gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4">
+						<div className="mt-0.5 size-2 shrink-0 rounded-full bg-destructive" />
+						<div>
+							<p className="text-sm font-semibold text-destructive">
+								Perhatian: Saldo cuti
+							</p>
+							<p className="mt-1 text-xs leading-relaxed text-destructive/90">
+								{noBalance
+									? "Saldo cuti untuk jenis dan tahun ini belum tersedia. Persetujuan akan ditolak sistem sampai saldo dibuat."
+									: "Saldo cuti tidak cukup. Persetujuan akan ditolak sistem."}
+							</p>
+						</div>
+					</div>
 				)}
 
-				<div className="flex justify-end gap-2">
-					<Button type="button" variant="outline" onClick={onDone}>
-						Batal
-					</Button>
-					<form.Subscribe selector={(s) => s.values.decision}>
-						{(decision) => (
-							<Button
-								type="submit"
-								variant={decision === "REJECTED" ? "destructive" : "default"}
-								disabled={decide.isPending}
-							>
-								{decide.isPending ? "Menyimpan..." : submitLabel[decision]}
-							</Button>
+				{/* Overlaps */}
+				{row.overlaps.length > 0 && (
+					<section className="flex flex-col gap-2">
+						<div>
+							<h3 className="text-sm font-semibold">Bentrok jadwal cuti</h3>
+							<p className="mt-0.5 text-xs text-muted-foreground">
+								Karyawan lain di department yang sama.
+							</p>
+						</div>
+
+						<ul className="flex flex-col divide-y rounded-xl border">
+							{row.overlaps.map((o) => (
+								<li
+									key={`${o.name}-${o.start_date.toISOString()}`}
+									className="flex flex-col justify-between gap-1 p-3 text-sm sm:flex-row sm:items-center"
+								>
+									<span className="font-medium">{o.name}</span>
+									<span className="text-xs text-muted-foreground">
+										{formatDate(o.start_date)} – {formatDate(o.end_date)}
+									</span>
+								</li>
+							))}
+						</ul>
+					</section>
+				)}
+
+				{/* Approval history */}
+				{row.approvals.length > 0 && (
+					<section className="flex flex-col gap-2">
+						<div>
+							<h3 className="text-sm font-semibold">Riwayat persetujuan</h3>
+							<p className="mt-0.5 text-xs text-muted-foreground">
+								Keputusan dari tahapan approval sebelumnya.
+							</p>
+						</div>
+
+						<ul className="flex flex-col gap-3 rounded-xl border p-3 sm:p-4">
+							{row.approvals.map((a) => (
+								<li key={a.id} className="flex flex-col gap-1.5">
+									<div className="flex flex-wrap items-center gap-2">
+										<Pill className={decisionClass[a.decision]}>
+											{levelLabel[a.level]}: {decisionLabel[a.decision]}
+										</Pill>
+										<span className="text-[11px] text-muted-foreground">
+											{a.approver_name} · {formatDateTime(a.created_at)}
+										</span>
+									</div>
+									{a.note && (
+										<p className="whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
+											{a.note}
+										</p>
+									)}
+								</li>
+							))}
+						</ul>
+					</section>
+				)}
+
+				{/* Decision form */}
+				<form
+					className="flex flex-col gap-4 border-t pt-5"
+					onSubmit={(e) => {
+						e.preventDefault();
+						e.stopPropagation();
+						form.handleSubmit();
+					}}
+				>
+					<div className="space-y-3">
+						<div>
+							<h3 className="text-sm font-semibold">Keputusan HR</h3>
+							<p className="mt-0.5 text-xs text-muted-foreground">
+								Tentukan tindakan untuk pengajuan ini.
+							</p>
+						</div>
+
+						<form.Field name="decision">
+							{(field) => (
+								<fieldset className="grid gap-2 sm:grid-cols-3">
+									<legend className="sr-only">Keputusan</legend>
+
+									{options.map((o) => (
+										<label
+											key={o.value}
+											className="flex cursor-pointer flex-col gap-2 rounded-xl border p-3 transition-colors hover:bg-muted/40 has-checked:border-primary has-checked:bg-primary/5 has-checked:ring-1 has-checked:ring-primary/30"
+										>
+											<span className="flex items-center gap-2 text-sm font-semibold">
+												<input
+													type="radio"
+													name={field.name}
+													value={o.value}
+													checked={field.state.value === o.value}
+													onChange={() => field.handleChange(o.value)}
+													className="size-4 accent-primary"
+												/>
+												{o.label}
+											</span>
+
+											<span className="pl-6 text-[11px] leading-relaxed text-muted-foreground">
+												{o.hint}
+											</span>
+										</label>
+									))}
+								</fieldset>
+							)}
+						</form.Field>
+					</div>
+
+					<form.Field name="note">
+						{(field) => (
+							<div className="flex flex-col gap-2">
+								<label htmlFor={field.name} className="text-sm font-semibold">
+									Catatan{" "}
+									<span className="font-normal text-muted-foreground">
+										(wajib jika menolak atau meminta revisi)
+									</span>
+								</label>
+
+								<Textarea
+									id={field.name}
+									rows={3}
+									className="min-h-24 resize-y rounded-xl"
+									placeholder="Tuliskan catatan atau alasan keputusan..."
+									value={field.state.value ?? ""}
+									onBlur={field.handleBlur}
+									onChange={(e) => field.handleChange(e.target.value)}
+								/>
+
+								{field.state.meta.errors.length > 0 && (
+									<p className="text-xs text-destructive">
+										{field.state.meta.errors.map(errMsg).join(", ")}
+									</p>
+								)}
+							</div>
 						)}
-					</form.Subscribe>
-				</div>
-			</form>
+					</form.Field>
+
+					{decide.isError && (
+						<div className="rounded-lg bg-destructive/5 p-3 text-sm text-destructive">
+							{decide.error.message}
+						</div>
+					)}
+
+					<div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+						<Button
+							type="button"
+							variant="outline"
+							className="rounded-xl"
+							onClick={onDone}
+						>
+							Batal
+						</Button>
+
+						<form.Subscribe selector={(s) => s.values.decision}>
+							{(decision) => (
+								<Button
+									type="submit"
+									className="rounded-xl"
+									variant={decision === "REJECTED" ? "destructive" : "default"}
+									disabled={decide.isPending}
+								>
+									{decide.isPending ? "Menyimpan..." : submitLabel[decision]}
+								</Button>
+							)}
+						</form.Subscribe>
+					</div>
+				</form>
+			</div>
 		</>
 	);
 }
