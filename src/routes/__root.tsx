@@ -37,12 +37,6 @@ export const Route = createRootRouteWithContext<ApplicationContext>()({
 		],
 	}),
 	shellComponent: RootDocument,
-	notFoundComponent: () => {
-		return <div>not found</div>;
-	},
-	errorComponent: (error) => {
-		return <div>Error component {error.info?.componentStack}</div>;
-	},
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
