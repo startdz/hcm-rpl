@@ -10,6 +10,6 @@ export const safeRedirect = (path?: string, fallback = "/dashboard") => {
 		return fallback;
 	}
 	// jangan balik lagi ke halaman auth
-	if (path.startsWith("/login")) return fallback;
+	if (path.startsWith("/sign-in")) return fallback;
 	return path;
 };
